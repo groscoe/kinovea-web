@@ -1,27 +1,27 @@
 {
   "mainAssemblyName": "KinoveaWeb",
   "resources": {
-    "hash": "sha256-5ElTeph2YsHmsm4sCn3JZn/MSNzIpw/s/gxoT6BNVsc=",
+    "hash": "sha256-3fT3r7Jdn7yRv1UCYDtWU5JuTC8W1Leh9ZUXUea8w4s=",
     "jsModuleNative": {
-      "dotnet.native.8.0.25.flf9tb12to.js": "sha256-EYTnqEV0uvtY3ZN+UH6tsywRBqKKfBDgHc84SNxvbKI="
+      "dotnet.native.8.0.25.flf9tb12to.js": "sha256-7alTxPwalWj+BBkxznIwZspgJuTKtcVYEWxXE35imik="
     },
     "jsModuleRuntime": {
       "dotnet.runtime.8.0.25.0csb7tlsmh.js": "sha256-sRdYoaUiZmrqOtPGSBpgxZxxSQsILEw5kzx7dL4zlfw="
     },
     "wasmNative": {
-      "dotnet.native.wasm": "sha256-Deey28IO/A4BeTeSAS0aaA7YlYcehTV+HqsuhNACxI0="
+      "dotnet.native.wasm": "sha256-SNx02G9BIbl6AttMQZ6yMIAit5efl55ygOOYlFypk0g="
     },
     "assembly": {
-      "KinoveaWeb.wasm": "sha256-fr1PQSPiin11i4SWGv4Zz6d7uEgL/HOXVRMw+HcVa1Y=",
+      "KinoveaWeb.wasm": "sha256-tvtlH7k1LVbGGnf59eicItD1vBj0TjLjhizfVZVrHLI=",
       "System.Collections.wasm": "sha256-XXL/S3BeoI0dpLhhpTWfN9kMs+idV2ddanlMuf9FUoI=",
       "System.ComponentModel.Primitives.wasm": "sha256-tfty6W8gsANDFLJG9RoeGzhZT/ZdFYiMyTzfxeduiVk=",
       "System.ComponentModel.TypeConverter.wasm": "sha256-+OsT2WqJ2Trahs2/vqLaOQ+oPo/8qmmbEvzf4MXszh0=",
-      "System.Drawing.Primitives.wasm": "sha256-m0wvRpjaZZzDwKljINjkz2Bs8G8ds+MgrihUNcUGFA0=",
+      "System.Drawing.Primitives.wasm": "sha256-zjL3craOnHDfo1BqKXY8cDktG8wNx0wzJkF9oU/IK2Y=",
       "System.Drawing.wasm": "sha256-KrE6DXD+470vpgfW+/zT0SU9zwTHlDt5sjTGyZ601Zs=",
       "System.ObjectModel.wasm": "sha256-MXtSimQNgzSn4G/f6oPmzfWdG7eeG/ICWXptF1Em7pI=",
-      "System.Private.CoreLib.wasm": "sha256-K0fl550JBW3y8bo4cETWs4/mlTjkMp+aTQIGMrZg5oA=",
-      "System.Runtime.InteropServices.JavaScript.wasm": "sha256-xdyvD9XcogfLCCLr4Orf9QYIj1M/jMjEDLdldYQOFQo=",
-      "System.Runtime.wasm": "sha256-QRzwM6xj/e6UAjkvVBSKK2GNI54cbuZfPy3vQ8LvqqU="
+      "System.Private.CoreLib.wasm": "sha256-arOYYGH5GxsiD9es9tU+WxsDH3U27FnmO3R0MQgoRY0=",
+      "System.Runtime.InteropServices.JavaScript.wasm": "sha256-y17v5k7Ii/P/M1n0Ecw2FQgiaMyVP7/rKDITmhstw7U=",
+      "System.Runtime.wasm": "sha256-O+CKpmwuV+k83H7Z8aSu5IYyxv6jxMQT/lWknmR+dVY="
     }
   },
   "cacheBootResources": true,

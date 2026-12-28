@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
-import {E,clamp,at,copy,near} from './core.js?v=38022ab4d8ca';
-import {standard} from './catalog.js?v=38022ab4d8ca';
-import {make,angleTools,keeps,multis,newPoints,dragPoints,editPoint,moveShape,positions,addKey,
-        defaultShow,addSample,updateCal,isModel,lines,quads} from './model.js?v=38022ab4d8ca';
-import {hitTest} from './render.js?v=38022ab4d8ca';
-import {heldPress} from './touch.js?v=38022ab4d8ca';
-import {attempt,toast,report,dialog,esc,field} from './ui.js?v=38022ab4d8ca';
+import {E,clamp,at,copy,near} from './core.js?v=24656aab6ee1';
+import {standard,models} from './catalog.js?v=24656aab6ee1';
+import {make,timingFor,angleTools,keeps,multis,newPoints,setModelRadii,dragPoints,editPoint,moveShape,positions,addKey,
+        defaultShow,addSample,updateCal,isModel,lines,quads} from './model.js?v=24656aab6ee1';
+import {hitTest} from './render.js?v=24656aab6ee1';
+import {heldPress} from './touch.js?v=24656aab6ee1';
+import {attempt,toast,report,dialog,esc,field} from './ui.js?v=24656aab6ee1';
 
 const screen=(d,e)=>{const r=d.canvas.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]};
 const imagePoint=(d,q)=>q.map((x,i)=>clamp(x,0,i?d.media.h:d.media.w));
@@ -31,6 +31,7 @@ function makeDraft(d,type,p){
     if(type==='Sticker')s.text='🎯';
     if(type==='Track'&&!d.color)s.color='#e93484';
     if(type==='Magnifier')s.scope='all';
+    if(type==='TimeSegment')timingFor([s],d.media);
     return s;
 }
 export function completeMany(d){
@@ -110,8 +111,7 @@ export function bindDrawing(d){
             d.draft.p=[...d.many,...v];d.paint();return;
         }
         if(type==='Origin'){
-            if(d.doc.cal.kind==='plane'){toast('The plane uses its bottom-left corner as origin.');return;}
-            d.remember();d.doc.cal.origin=v;d.doc.coordinates=true;d.setTool('pointer');d.refresh();return;
+            d.setTool('pointer');d.app.action('place-origin',d,null,v).catch(report);return;
         }
         const hit=find(e);
         const shape=d.doc.shapes.find(s=>s.id===hit?.id);
@@ -123,8 +123,12 @@ export function bindDrawing(d){
             d.drag={...state,kind:'edit',hit,shape,p:[...positions(shape,d.t)],offset:[...shape.offset]};
             d.currentHandle=hit.index;return;
         }
-        const p=newPoints(type,v,50/d.view.scale);
-        d.draft=makeDraft(d,type,p);d.drag={...state,kind:'create',p};
+        let size=50/d.view.scale;
+        if(isModel(type))size=Math.min(size,.225*Math.min(d.media.w,d.media.h,d.view.w/d.view.scale,d.view.h/d.view.scale));
+        const p=newPoints(type,v,size,d.media);
+        d.draft=makeDraft(d,type,p);
+        setModelRadii(d.draft,size*4);
+        d.drag={...state,kind:'create',p};
         d.paint();
     };
     el.onpointermove=e=>{
@@ -140,7 +144,7 @@ export function bindDrawing(d){
         if(d.many){d.draft.p=[...d.many,...v];d.paint();return;}
         if(!drag){
             const hit=find(e);
-            el.style.cursor=d.tool!=='pointer'?'crosshair':hit?.part==='point'||hit?.part==='rim'?'crosshair':hit?'move':'grab';
+            el.style.cursor=d.tool!=='pointer'?'crosshair':hit?.part==='point'||hit?.part==='rim'||hit?.part==='model-circle'?'crosshair':hit?'move':'grab';
             if(d.hover!==hit?.id){d.hover=hit?.id;d.paint()}
             return;
         }
@@ -155,14 +159,23 @@ export function bindDrawing(d){
         if(drag.kind==='edit'){
             const {p,shape:s,hit}=drag;
             const delta=v.map((val,i)=>val-drag.start[i]);
-            if(hit.part==='label')s.offset=drag.offset.map((v,i)=>v+(q[i]-drag.q[i])/d.view.scale);
+            if(s.type==='TimeSegment'&&hit.part==='point'&&hit.index===2)s.fraction=E.Fraction(p,...v);
+            else if(hit.part==='segment'){
+                const [handles,axis]=models[s.type].segmentHandles[hit.index];
+                moveShape(s,d.t,Array.from(E.MoveSegment(p,handles,axis,...delta)));
+            }else if(hit.part==='model-circle'){
+                const circle=models[s.type].circles[hit.index],offset=circle[0]*2;
+                s.radii??=models[s.type].circles.map(([,r])=>r*Math.min(d.media.w/800,d.media.h/600));
+                s.radii[hit.index]=Math.max(1,E.Distance(p[offset],p[offset+1],...v));
+            }
+            else if(hit.part==='label')s.offset=drag.offset.map((v,i)=>v+(q[i]-drag.q[i])/d.view.scale);
             else if(hit.part==='body'||(hit.part==='point'&&p.length===2))moveShape(s,d.t,p.map((x,i)=>x+delta[i%2]));
             else if(hit.part==='point'&&s.type==='Pencil')moveShape(s,d.t,p.map((x,i)=>x+delta[i%2]));
-            else moveShape(s,d.t,editPoint(s,p,hit.index,v,e.shiftKey));
+            else moveShape(s,d.t,editPoint(s,p,hit.index,v,e.shiftKey,d.doc));
             updateCal(d.doc,s);
         }else if(d.draft){
             const {start,p}=drag,s=d.draft,kind=s.type;
-            const end=e.shiftKey?Array.from(E.Snap(...start,...v,15)):v;
+            const end=e.shiftKey?Array.from(E.Snap(...start,...v,45)):v;
             if(kind==='Pencil'){
                 if(E.Distance(...s.p.slice(-2),...v)*d.view.scale>1.6)s.p.push(...v);
             } else if(isModel(kind)||p.length===2){

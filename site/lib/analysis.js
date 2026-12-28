@@ -1,17 +1,19 @@
 // SPDX-License-Identifier: GPL-2.0-only
 import {E,uid,at,clamp,num,short,near,copy,download,suggestName,formatTime,pauseTick} from './core.js';
 import {$,$$,dialog,field,choice,checkbox,options,toast,esc,btn,icon,report} from './ui.js';
-import {angleTools,displayTime,positions,addSample,series,measure,title,factor,real,trackable,addKey} from './model.js';
+import {angleSubjects,displayTime,positions,addSample,series,measure,title,factor,real,trackable,addKey} from './model.js';
 import {models} from './catalog.js';
 import {job,csv,tableRows} from './jobs.js';
 import {renderFrame,outputSize} from './render.js';
 
-function pointNames(s) {
+function pointNames(s,derived=false) {
     const labels=models[s.type]?.names||({
         Angle:['Vertex O','Endpoint A','Endpoint B'],Line:['Start','End'],Circle:['Center','Edge'],
         Plane:['Top left','Top right','Bottom right','Bottom left']
     })[s.type]||[];
-    return Array.from({length:s.p.length/2},(_,i)=>[i,labels[i]||'Point '+(i+1)]);
+    const names=Array.from({length:s.p.length/2},(_,i)=>[i,labels[i]||'Point '+(i+1)]);
+    if(derived&&models[s.type]?.weights.length)names.push([-1,'Center of mass']);
+    return names;
 }
 const crop=(media,x,y,r)=>{
     const n=2*r+1;
@@ -47,6 +49,7 @@ export async function tracking(a,d,s,point=0){
     const rad=+q.radius,search=+q.search,total=+q.count,dir=+q.direction;
     d.remember(); d.selected=s.id;
     const prior=copy(s);
+    s.tracePoint=indices[0];
     let p=[...positions(s,d.t)],good=0,reason='',last=frame;
     if(!s.samples.length)addSample(s,s.t,s.p);
     addSample(s,d.t,p);
@@ -63,7 +66,9 @@ export async function tracking(a,d,s,point=0){
                 const idx=indices[k];
                 const result=followPatch(m,templates[k],at(p,idx),rad,search);
                 confidence=Math.min(confidence,result.confidence);
-                next.splice(2*idx,2,...result.p);
+                if(!idx&&indices.length===1&&['Circle','Spotlight'].includes(s.type)){
+                    next.splice(0,next.length,...E.Translated(next,result.p,next.slice(0,2)));
+                }else next.splice(2*idx,2,...result.p);
             }
             if(!(confidence>=+q.confidence/100)){
                 reason='Low confidence at frame '+(n+1)+'. Correct the point and resume.';break;
@@ -84,10 +89,11 @@ export async function overview(a,d){
     if(!q)return;
     const [l,r]=d.range,count=Math.min(+q.count,r-l+1),original=d.media.n,shots=[];
     const canvas=document.createElement('canvas'),size=outputSize(d.doc,400);
+    const frames=E.SampleInterval(d.slot,d.media.fps,d.media.count,l,r,count);
     await job(a,d,'Overview',async task=>{
         try{
             for(let i=0;i<count&&!task.stop;i++){
-                const n=Math.round(l+(r-l)*i/Math.max(count-1,1));
+                const n=frames[i];
                 await d.media.seek(n);renderFrame(d,canvas,{size});
                 shots.push({n,url:canvas.toDataURL('image/jpeg',.87),time:displayTime(d.doc,d.t)});
                 task.update(i+1,count);
@@ -139,30 +145,39 @@ function plot(canvas,data,ix,iy,index,scatter){
     }
     return {n,mean,min:ymin,max:ymax,tmin,tmax,tx,xs,ys,x,y};
 }
-export function graphTable(d,kind,s,point,filter,other){
+function graphTimes(s,other){
+    const first=s.samples.map(q=>q.t);
+    if(!other)return first;
+    return Array.from(E.CommonTimes(first,other.samples.map(q=>q.t)));
+}
+export function graphTable(d,kind,s,point,filter,other,times=graphTimes(s,other)){
     if(kind==='angle-angle'){
-        const data=series(d.doc,s,0,true,filter),paired=copy(s);
-        paired.samples=s.samples.map(q=>({t:q.t,p:positions(other,q.t)}));
-        Object.assign(paired,{type:other.type,mode:other.mode});
-        const second=series(d.doc,paired,0,true,filter);
-        const out=[];
-        for(let i=0;i<data.data.length;i+=4)out.push(data.data[i],data.data[i+1],second.data[i+1]);
-        return {names:['Time',s.name,other.name],units:['s','°','°'],stride:3,data:out};
+        // Resample each drawing at the same video timestamps. Table times
+        // are in real seconds, while chart navigation needs video seconds.
+        const pair=shape=>series(d.doc,{...shape,samples:times.map(t=>({t,p:positions(shape,t)}))},0,true,filter).data;
+        const out={names:['Time',s.name,other.name],units:['s','°','°'],stride:3,data:[],times};
+        if(s.id===other.id&&s.joint===other.joint)out.error='Choose two different angles.';
+        else if(times.length<2)out.error='The angles need at least two overlapping positions.';
+        if(out.error)return out;
+        const first=pair(s),second=pair(other);
+        for(let i=0;i<first.length;i+=4)out.data.push(first[i],first[i+1],second[i+1]);
+        return out;
     }
-    return series(d.doc,s,point,kind==='angular',filter);
+    return {...series(d.doc,s,point,kind==='angular',filter),times};
 }
 export async function chart(a,d,kind){
     const isAngular=kind==='angular'||kind==='angle-angle';
-    const choices=d.doc.shapes.filter(s=>s.samples.length>=2&&(!isAngular||angleTools.includes(s.type)));
+    const choices=d.doc.shapes.filter(s=>s.samples.length>=2).flatMap(s=>
+        !isAngular?[s]:angleSubjects(s));
     if(!choices.length||(kind==='angle-angle'&&choices.length<2)){
         toast(kind==='angle-angle'?'Track two angles first.':isAngular?'Track an angle or add two timed positions to it.':'Right-click a point and choose Track path first.',6000);return;
     }
-    const selected=choices.indexOf(d.shape)>=0?choices.indexOf(d.shape):0;
+    const selected=Math.max(0,choices.findIndex(s=>s.id===d.selected));
     const names=choices.map((s,i)=>[i,(i+1)+'. '+s.name]);
     let target;
     const content=`<div class="form-grid">
         ${choice('target','Drawing',names,selected)}
-        ${kind==='angle-angle'?choice('other','Second angle',names,selected===0?1:0):isAngular?'':choice('point','Point',pointNames(choices[selected]),0)}
+        ${kind==='angle-angle'?choice('other','Second angle',names,selected===0?1:0):isAngular?'':choice('point','Point',pointNames(choices[selected],true),0)}
         ${['scatter','angle-angle'].includes(kind)?'':choice('component','Quantity',[],'')}
     </div>
     <div class="graph-options">${checkbox('smooth','Butterworth smoothing',false)}
@@ -178,7 +193,8 @@ export async function chart(a,d,kind){
             let table,col,ix,plotInfo,current=-1,subject;
             const draw=()=>{
                 plotInfo=plot(canvas,table,ix,col,current,kind==='scatter');
-                if(!plotInfo){info.textContent='Insufficient samples.';$('.graph-summary',el).textContent='';return;}
+                $('.download-series',el).disabled=!plotInfo;
+                if(!plotInfo){info.textContent=table.error||'Insufficient samples.';$('.graph-summary',el).textContent='';return;}
                 const {mean,min,max,tmin,tmax,n,ys,tx}=plotInfo;
                 const unit=table.units[col];
                 $('.graph-summary',el).innerHTML=`<span>Minimum <b>${short(min,3)} ${unit}</b> at ${short(tmin,3)} s</span>
@@ -188,19 +204,19 @@ export async function chart(a,d,kind){
             };
             const rebuild=event=>{
                 subject=choices[+pick('target').value];
-                if(event?.target===pick('target')&&pick('point'))pick('point').innerHTML=options(pointNames(subject),0);
+                if(event?.target===pick('target')&&pick('point'))pick('point').innerHTML=options(pointNames(subject,true),0);
                 const point=Number(pick('point')?.value||0);
                 const second=choices[+pick('other')?.value];
-                const uniform=subject.samples.every((s,i,arr)=>i<2||Math.abs((s.t-arr[i-1].t)-(arr[1].t-arr[0].t))<.00003);
+                const times=graphTimes(subject,second);
                 const smooth=pick('smooth');
-                smooth.disabled=subject.samples.length<11||!uniform;
+                smooth.disabled=times.length<11||!E.Uniform(times);
                 if(smooth.disabled)smooth.checked=false;
-                table=graphTable(d,kind,subject,point,smooth.checked,second);
+                table=graphTable(d,kind,subject,point,smooth.checked,second,times);
                 if(pick('component')){
                     const sel=pick('component');if(!sel.options.length)sel.innerHTML=options(table.names.slice(1).map((n,i)=>[i+1,n]),isAngular?1:8);
                     col=+sel.value;ix=0;
                 }else{col=2;ix=1;}
-                current=subject.samples.findIndex(v=>near(v.t,d.t,.00001));draw();
+                current=table.times.findIndex(t=>near(t,d.t,.00001));draw();
             };
             $('form',el).onchange=rebuild;
             const nearest=e=>{
@@ -214,7 +230,7 @@ export async function chart(a,d,kind){
                 return i;
             };
             canvas.onpointermove=e=>{const n=nearest(e);if(n>=0&&n!==current){current=n;draw()}};
-            canvas.onclick=e=>{const n=nearest(e);if(n>=0){target=subject.samples[n].t;el.close()}};
+            canvas.onclick=e=>{const n=nearest(e);if(n>=0){target=table.times[n];el.close()}};
             $('.download-series',el).onclick=()=>download(suggestName(d.media.name)+'-'+kind+'.csv',csv(tableRows(table)),'text/csv;charset=utf-8');
             rebuild();
         }});

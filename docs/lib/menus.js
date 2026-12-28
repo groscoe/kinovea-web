@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
-import {btn,menu,$,icon} from './ui.js?v=38022ab4d8ca';
-import {title,groups,trackable,modes,quads,angleTools} from './model.js?v=38022ab4d8ca';
-import {barTool,toolIcon} from './layout.js?v=38022ab4d8ca';
+import {btn,menu,$,icon} from './ui.js?v=24656aab6ee1';
+import {title,groups,trackable,modes,quads,angleTools} from './model.js?v=24656aab6ee1';
+import {barTool,toolIcon} from './layout.js?v=24656aab6ee1';
 
 export const menuNames=['File','Edit','View','Image','Video','Tools','Options','Help'];
 export function entries(a,d,which){
@@ -9,7 +9,10 @@ export function entries(a,d,which){
     const open=['open','Open video…','folder','Ctrl+O'],load=['load','Load annotations…','file-up','Ctrl+L',!r];
     const snap=['png','Save current image…','image-down','Ctrl+Shift+S',!r];
     const outputs=[snap,['copy-image','Copy image','clipboard','Ctrl+Shift+C',!r],['key-images','Export key images…','snapshot','',!r],
-        ['movie','Export video…','movie','',!r||d.media.image],['csv','Export to spreadsheet…','table','',!r],
+        ['movie','Export video…','movie','',!r||d.media.image],
+        dual&&['both-png','Save comparison image…','image-down','',!a.decks.every(s=>s.ready)],
+        dual&&['both-movie','Export comparison video…','movie','',!a.decks.every(s=>s.ready)||a.decks.every(s=>s.media.image)],
+        ['csv','Export to spreadsheet…','table','',!r],
         ['trc','Export trajectory data…','route','',!r],['srt','Export subtitles…','file-text','',!r]];
     const capture=['capture','One capture screen','video'];
     const speed=['timing','Configure video timing…','timer','',!r||d.media.image];
@@ -19,7 +22,7 @@ export function entries(a,d,which){
         ['scatter','Scatter diagram…','chart-scatter','',!r],['angle-angle','Angle-angle diagram…','chart-scatter','',!r]];
     const calibration=[['cal-tool','Calibrate a line…','ruler','',!r],['plane-tool','Calibrate a plane…','Plane','',!r],
         ['coordinates','Coordinate system','move-3d','',!r,d.doc?.coordinates],
-        ['set-origin','Place coordinate origin','crosshair','',!r],['reset-cal','Reset calibration','rotate-ccw','',!r||d.doc?.cal.kind==='pixels']];
+        ['axes-settings','Configure coordinate system…','settings-2','',!r],['set-origin','Place coordinate origin','crosshair','',!r],['reset-cal','Reset calibration','rotate-ccw','',!r||d.doc?.cal.kind==='pixels']];
     const panels=[['panel:keys','Key images','bookmark','',!r],['panel:objects','Drawings','layers','',!r],['panel:tracks','Tracking','activity','',!r]];
     switch(which){
         case 'File':return [open,['folder','Open folder…','folder-open'],['demo','Open sample video','bike'],'-',load,
@@ -34,9 +37,10 @@ export function entries(a,d,which){
             ...panels,['panel','Show side panel','panel-right','',false,!a.sidebar.hidden],['visibility','Show drawings','eye','',!r,!d.hideDrawings]];
         case 'Image':return [['adjust','Image format and adjustments…','sliders-horizontal','',!r],['rotate','Rotate 90° clockwise','rotate-cw','',!r],
             ['counter-rotate','Rotate 90° counterclockwise','rotate-ccw','',!r],['mirror','Mirror','flip-horizontal','',!r,d.doc?.view.mirror],
-            ['restore-image','Reset image adjustments','rotate-ccw','',!r],'-',
+            ['restore-image','Reset image adjustments','rotate-ccw','',!r],
+            ['stabilization','Image stabilization…','crosshair','',!r||!d.doc.shapes.some(s=>s.type==='Track'&&s.samples.length>1),!!d.doc?.stabilization],'-',
             ['zoom-in','Zoom in','zoom-in','Ctrl++',!r],['zoom-out','Zoom out','zoom-out','Ctrl+−',!r],['zoom-fit','Fit to screen','maximize','Esc',!r],snap];
-        case 'Video':return [speed,['playback-mode','Playback mode…','film','',!r||d.media.image],['overview','Overview…','grid-3x3','',!r],['reverse','Reverse','rewind','',!r,d.reverse],
+        case 'Video':return [speed,['playback-mode','Playback mode…','film','',!r||d.media.image],['overview','Overview…','grid-3x3','',!r],['kinogram','Kinogram…','grid-3x3','',!r||d.media.image],['reverse','Reverse','rewind','',!r,d.reverse],
             ['loop','Loop','repeat','',!r,d.loop],['pause-keys','Pause on key images','circle-pause','',!r,a.pauseOnKey],'-',
             ['goto','Go to frame…','scan-line','G',!r],['zero','Set time origin','pin','',!r],['reset-zero','Reset time origin','rotate-ccw','',!r],'-',
             ['in','Set start of working zone','zin','I',!r],['out','Set end of working zone','zout','O',!r],
@@ -60,11 +64,13 @@ export function context(a,d,e,hit,p){
     const items=s?[s.name,['properties','Configuration…','settings-2'],['style','Color profile…','palette'],
         modes(s).length&&['show-measure','Display measurement','ruler','',false,s.show],
         ['always','Always visible','eye','',false,s.scope==='all'],['lock-shape','Lock drawing','lock','',false,s.locked],'-',
-        ['Line','HorizontalDistance'].includes(s.type)&&['calibrate','Calibrate measure…','ruler'],
+        s.type==='Line'&&['calibrate','Calibrate measure…','ruler'],
         ['Plane','Grid','Rectangle'].includes(s.type)&&['calibrate','Calibrate plane…','Plane'],
         trackable(s.type)&&['track-selected',s.type==='Track'?'Track path…':'Track drawing…','track','',d.media.image],
         ['track-path','Track path','crosshair','',d.media.image],['frame-point','Add position at this frame','pin'],
         s.samples.length>1&&[angleTools.includes(s.type)?'angular':'linear','Kinematics…','activity'],
+        s.type==='Track'&&s.samples.length>1&&['stabilize-track','Stabilize on this track','crosshair','',false,d.doc.stabilization===s.id],
+        s.type==='Counter'&&['chrono','Count event','Counter','F5'],s.type==='Cadence'&&['cadence','Mark beat','activity','F7'],
         s.type==='ChronoMulti'&&['chrono','Start / stop','timer','F5'],s.type==='ChronoMulti'&&['split','Split','timer','F6'],
         '-',['cut','Cut','scissors','Ctrl+X'],['copy','Copy','copy','Ctrl+C'],['duplicate','Duplicate','copy-plus'],['delete','Delete','trash-2','Del']]:
         [['track-path','Track path','track','',d.media.image],['place-origin','Set coordinate origin','move-3d'],

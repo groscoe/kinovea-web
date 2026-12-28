@@ -34,28 +34,38 @@ export async function exportImages(a,d){
     });
 }
 export function exportFrames(d,q){
-    const [l,r]=d.range,m=d.media,keys=activeKeys(d),fps=+q.fps;
-    const seconds=+q.hold||0;
+    const [l,r]=d.range,m=d.media,fps=+q.fps;
     const speed=q.speed==='playback'?Math.max(.01,d.speed/100):q.speed==='real'?d.speedFactor:1;
-    const start=m.time(l),end=r===m.count-1?m.duration:m.time(r+1);
-    const count=Math.max(1,Math.round((end-start)*fps/speed));
-    const hold=Math.max(1,Math.round(seconds*fps));
-    if((q.kind==='slides'?0:count)+(q.kind==='plain'?0:hold*keys.length)>240000)throw new Error('Shorten the working zone before exporting this many frames.');
-    let frames=[];
-    if(q.kind==='slides'){
-        for(const n of keys)for(let i=0;i<hold;i++)frames.push(n);
-    }else{
-        let k=0;
-        for(let i=0;i<count;i++){
-            const n=clamp(m.frame(start+i*speed/fps),l,r);
-            while(q.kind==='pauses'&&k<keys.length&&keys[k]<=n){
-                for(let j=0;j<hold;j++)frames.push(keys[k]);k++;
-            }
-            frames.push(n);
+    const keys=q.kind==='plain'?[]:activeKeys(d);
+    const base=q.kind==='slides'?[]:E.ExportSequence(d.slot,m.fps,m.count,l,r,m.duration,fps,speed);
+    const frames=E.WithPauses(base,keys,fps,+q.hold||0,!!q.reverse);
+    if(!frames.length||(!base.length&&q.kind!=='slides'))throw new Error('Shorten the working zone or use fewer frames.');
+    return frames;
+}
+
+export function comparison(a,{layout=a.merged?'overlay':'side',limit=8192,timecode=a.timecode,hidden=null}={}){
+    if(!a.dual||!a.decks.every(d=>d.ready))throw new Error('Open a video on each screen first.');
+    const reversed=layout!=='overlay'&&document.querySelector('#screens').classList.contains('inverted');
+    const screens=reversed?[...a.decks].reverse():a.decks;
+    const mode=layout==='side'?0:layout==='stack'?1:2;
+    const rect=E.Comparison(...screens.map(d=>outputSize(d.doc)),mode,limit);
+    const canvas=document.createElement('canvas'),panel=document.createElement('canvas');
+    [canvas.width,canvas.height]=rect;
+    const c=canvas.getContext('2d',{alpha:false});
+    function paint(){
+        c.globalAlpha=1;c.fillStyle='#1c272e';c.fillRect(0,0,canvas.width,canvas.height);
+        for(const i of [0,1]){
+            const d=screens[i],[x,y,w,h]=rect.slice(2+4*i,6+4*i);
+            renderFrame(d,panel,{size:[w,h],timecode,hidden:hidden??d.hideDrawings});
+            if(i&&mode===2)c.globalAlpha=a.alpha;
+            c.drawImage(panel,x,y);
         }
-        if(q.kind==='pauses')while(k<keys.length){for(let i=0;i<hold;i++)frames.push(keys[k]);k++;}
+        return canvas;
     }
-    return q.reverse?frames.reverse():frames;
+    return {canvas,paint};
+}
+function syncParameters(d){
+    return [d.slot,d.media.fps,d.media.count,...d.range,d.doc.sync,d.speedFactor];
 }
 
 async function createEncoder(canvas,fps){
@@ -110,10 +120,15 @@ function streamEncoder(canvas,fps){
         }),
         close(){if(recorder.state!=='inactive')recorder.stop();stream.getTracks().forEach(t=>t.stop());}};
 }
-export async function exportMovie(a,d){
-    if(d.media.image)return;
+export async function exportMovie(a,d,both=false){
+    if(both&&(!a.dual||!a.decks.every(s=>s.ready)))throw new Error('Open a video on each screen first.');
+    if(both&&d.media.image)d=a.decks[1-d.slot];
+    if(d.media.image){toast('Choose a video to export.');return;}
+    const other=both?a.decks[1-d.slot]:null;
     const keys=activeKeys(d);
-    const q=await dialog('Export video',choice('kind','Content',[['plain','Working zone'],['pauses','Pause on key images'],['slides','Key image slideshow']],'plain')+
+    const arrangement=both?choice('layout','Layout',[['side','Side by side'],['stack','Top and bottom'],['overlay','Overlay']],a.merged?'overlay':'side')+
+        '<p class="help">Uses the working zone of '+esc(d.media.name)+' and the synchronization points of both videos. Outside a clip’s working zone, its nearest end frame is held.</p>':'';
+    const q=await dialog(both?'Export comparison':'Export video',arrangement+choice('kind','Content',[['plain','Working zone'],['pauses','Pause on key images'],['slides','Key image slideshow']],'plain')+
         choice('speed','Speed',[['video','Original video'],['playback','Current playback ('+short(d.speed)+'%)'],['real','Real-time action']],'video')+
         choice('fps','Output frame rate',[15,24,25,30,50,60],30)+choice('size','Longest side',resolution,1280)+
         field('hold','Key image hold (s)',1,'number','step=".1" min=".1" max="60" required')+
@@ -122,27 +137,40 @@ export async function exportMovie(a,d){
         '<p class="help">Exports a silent annotated video. MP4 uses H.264 where available. Browser recording may use WebM, and its timing depends on device performance.</p>',{
         ok:'Export video',validate:q=>q.kind!=='plain'&&!keys.length?'No key images in this working zone.':''});
     if(!q)return;
-    const frames=exportFrames(d,q),size=outputSize(d.doc,+q.size),canvas=document.createElement('canvas'),orig=d.media.n;
-    [canvas.width,canvas.height]=size;
-    const paint=()=>renderFrame(d,canvas,{size,timecode:!!q.time,hidden:!q.draw});
+    const frames=exportFrames(d,q),size=outputSize(d.doc,+q.size),orig=d.media.n,otherOrig=other?.media.n;
+    const options={timecode:!!q.time,hidden:!q.draw};
+    const pair=both?comparison(a,{...options,layout:q.layout,limit:+q.size}):null;
+    const canvas=pair?.canvas||document.createElement('canvas');
+    if(!pair)[canvas.width,canvas.height]=size;
+    const otherFrames=both?E.OtherFrames(frames,syncParameters(d),syncParameters(other)):null;
+    const paint=async i=>{
+        const reads=[d.media.seek(frames[i])];
+        if(both&&(!i||otherFrames[i]!==otherFrames[i-1]))reads.push(other.media.seek(otherFrames[i]));
+        if((await Promise.all(reads)).some(ok=>!ok))throw new Error('Video export interrupted while seeking.');
+        if(pair)pair.paint();
+        else renderFrame(d,canvas,{size,...options});
+    };
     await job(a,d,'Exporting',async task=>{
         let encoder;
         try{
+            if(other){other.busy=true;other.syncTarget=null;}
             if(q.container==='auto')encoder=await createEncoder(canvas,+q.fps);
             const mp4=!!encoder;
-            if(!mp4){await d.media.seek(frames[0]);paint();encoder=streamEncoder(canvas,+q.fps)}
+            if(!mp4){await paint(0);encoder=streamEncoder(canvas,+q.fps)}
             for(let i=0;i<frames.length;i++){
                 if(task.stop)return;
-                if(!i||frames[i]!==frames[i-1]){
-                    await d.media.seek(frames[i]);paint();
-                }
+                if(!i?mp4:frames[i]!==frames[i-1])await paint(i);
                 await encoder.frame(i);
                 task.update(i+1,frames.length,mp4?'H.264':'Recording');
-                if(i%6===0){d.paint();await pauseTick()}
+                if(i%6===0){d.paint();other?.paint();await pauseTick()}
             }
             const blob=await encoder.finish();
             if(!blob?.size)throw new Error('The browser produced an empty movie. Try a different output size.');
-            download(suggestName(d.media.name)+'-analysis.'+(blob.type.includes('mp4')?'mp4':'webm'),blob);
-        }finally{encoder?.close();await d.seek(orig,true,true)}
+            download(suggestName(d.media.name)+(both?'-comparison.':'-analysis.')+(blob.type.includes('mp4')?'mp4':'webm'),blob);
+        }finally{
+            encoder?.close();
+            if(other)other.busy=false;
+            await Promise.all([d.seek(orig,true,true),other?.seek(otherOrig,true,true)]);
+        }
     });
 }

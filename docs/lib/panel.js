@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
-import {btn,icon,esc,$,$$,options,attempt} from './ui.js?v=38022ab4d8ca';
-import {num,short,near} from './core.js?v=38022ab4d8ca';
-import {displayTime,measure,positions,trackable,opacity,angleTools,title} from './model.js?v=38022ab4d8ca';
-import {toolIcon} from './layout.js?v=38022ab4d8ca';
+import {btn,icon,esc,$,$$,options,attempt} from './ui.js?v=24656aab6ee1';
+import {num,short,near} from './core.js?v=24656aab6ee1';
+import {displayTime,measure,positions,trackable,opacity,angleTools,title} from './model.js?v=24656aab6ee1';
+import {toolIcon} from './layout.js?v=24656aab6ee1';
 
 export function explorerView(a){
     a.explorer.innerHTML=`<div class="sidebar-top"><strong>File explorer</strong>${btn('explorer','Hide explorer','x')}</div>
@@ -57,6 +57,7 @@ function trackPanel(d){
           ${btn('track-selected','Track drawing…','track','Track drawing…','',''+(d.media.image?'disabled':''))}
           ${btn('frame-point','Add position at this frame','pin','Add position')}
           ${btn('step-point','Add position and advance one frame','step-forward','Add and step')}
+          ${s.type==='Track'&&s.samples.length>1?btn('stabilize-track','Stabilize on this track','crosshair',s.id===doc.stabilization?'Stop stabilization':'Stabilize on this track'):''}
           ${btn('clear-track','Remove tracking…','trash-2','Clear tracking','',''+(s.samples.length?'':'disabled'))}
           ${btn(angleTools.includes(s.type)?'angular':'linear','Kinematics…','activity','Kinematics…','',''+(s.samples.length>1?'':'disabled'))}</div>
           <div class="sample-list">${s.samples.length?`<label>Tracked positions<select class="sample-time"><option value="">Go to a sample…</option>${options(s.samples.slice(0,4000).map((v,i)=>[i,displayTime(doc,v.t)]),'')}</select></label>`:''}</div>`:

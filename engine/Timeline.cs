@@ -95,7 +95,7 @@ public static partial class Engine
         }
         var calibrated=Project(xy,matrix);
         for(int i=0;i<n;i++){ x[i]=calibrated[2*i]; y[i]=calibrated[2*i+1]; }
-        if(smooth && n>10 && t[^1]>t[0]) {
+        if(smooth && n>10 && Uniform(t)) {
             double rate=(n-1)/(t[^1]-t[0]);
             x=Smooth(x,rate); y=Smooth(y,rate);
         }
@@ -117,6 +117,25 @@ public static partial class Engine
     }
 
     // [time, angle, angular speed, angular acceleration] from unwrapped input.
+    // Merge sorted time series inside their common recorded interval.
+    // Interpolation is valid here. Holding a joint at either end would
+    // invent measurements outside the span that was actually tracked.
+    [JSExport]
+    public static double[] CommonTimes(double[] a,double[] b)
+    {
+        if(a.Length==0||b.Length==0)return Array.Empty<double>();
+        double start=Math.Max(a[0],b[0]),end=Math.Min(a[^1],b[^1]);
+        if(end<start)return Array.Empty<double>();
+        var merged=new double[a.Length+b.Length];
+        int i=0,j=0,k=0;
+        while(i<a.Length||j<b.Length){
+            double t=(j==b.Length||i<a.Length&&a[i]<=b[j])?a[i++]:b[j++];
+            if(t>end)break;
+            if(t>=start&&(k==0||t-merged[k-1]>1e-7))merged[k++]=t;
+        }
+        return merged[..k];
+    }
+
     [JSExport]
     public static double[] Angular(double[] times,double[] degrees, double origin,double factor,bool smooth)
     {
@@ -126,7 +145,7 @@ public static partial class Engine
             times[i]=Seconds(times[i],origin,factor);
             if(i>0) degrees[i]-=360*Math.Round((degrees[i]-degrees[i-1])/360);
         }
-        if(smooth && n>10 && times[^1]>times[0])
+        if(smooth && n>10 && Uniform(times))
             degrees=Smooth(degrees,(n-1)/(times[^1]-times[0]));
         var v=Derivative(degrees,times); var a=Derivative(v,times);
         var result=new double[n*4];
@@ -139,7 +158,7 @@ public static partial class Engine
     [JSExport]
     public static double[] Summary(double[] times, double[] values)
     {
-        if(times.Length!=values.Length) return Array.Empty<double>();
+        if(times.Length==0 || times.Length!=values.Length) return Array.Empty<double>();
         var ticks=Array.ConvertAll(times, t=>(long)Math.Round(t*Ticks));
         var series=SpeedTimeline.Build(ticks,values,0,Ticks,1);
         return new double[]{series.Count,series.Mean,series.Minimum,series.MinimumTime,series.Maximum,series.MaximumTime};

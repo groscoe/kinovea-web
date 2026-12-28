@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // Touchscreens don't expose native title tooltips. One gesture can also
 // generate both a long press and a contextmenu event on Android.
-import {$,clampToScreen} from './ui.js?v=38022ab4d8ca';
+import {$,clampToScreen} from './ui.js?v=24656aab6ee1';
 
 let blockUntil=0;
 export function heldPress(){
@@ -19,6 +19,11 @@ export function bindControls(openTools){
         if(tipAnchor?.getAttribute('aria-describedby')===tip.id)tipAnchor.removeAttribute('aria-describedby');
         tipAnchor=null;
     };
+    // A modal dialog lives above the page's stacking contexts. Keep the
+    // tooltip in the same top layer as the button that owns it.
+    document.addEventListener('close',e=>{
+        if(e.target.contains(tip)){hide();document.body.append(tip)}
+    },true);
     function show(button){
         hide();
         if(!button.isConnected||!$('#menu').hidden)return;
@@ -26,6 +31,8 @@ export function bindControls(openTools){
             .replace(/ · Right-click or hold for more tools$/,'')
             .replace(/\s*\((?:Ctrl\+|Shift\+|Alt\+|F\d+|Esc|Home|End|Del|Insert|[A-Z]|[←→↑↓])[^)]*\)$/,'');
         if(!label)return;
+        const parent=button.closest('dialog[open]')||document.body;
+        if(tip.parentElement!==parent)parent.append(tip);
         tip.textContent=label;tipAnchor=button;button.setAttribute('aria-describedby',tip.id);
         if(button.classList.contains('sub')){
             const help=document.createElement('small');help.textContent='Hold for more tools';tip.append(help);

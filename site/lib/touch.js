@@ -19,6 +19,11 @@ export function bindControls(openTools){
         if(tipAnchor?.getAttribute('aria-describedby')===tip.id)tipAnchor.removeAttribute('aria-describedby');
         tipAnchor=null;
     };
+    // A modal dialog lives above the page's stacking contexts. Keep the
+    // tooltip in the same top layer as the button that owns it.
+    document.addEventListener('close',e=>{
+        if(e.target.contains(tip)){hide();document.body.append(tip)}
+    },true);
     function show(button){
         hide();
         if(!button.isConnected||!$('#menu').hidden)return;
@@ -26,6 +31,8 @@ export function bindControls(openTools){
             .replace(/ · Right-click or hold for more tools$/,'')
             .replace(/\s*\((?:Ctrl\+|Shift\+|Alt\+|F\d+|Esc|Home|End|Del|Insert|[A-Z]|[←→↑↓])[^)]*\)$/,'');
         if(!label)return;
+        const parent=button.closest('dialog[open]')||document.body;
+        if(tip.parentElement!==parent)parent.append(tip);
         tip.textContent=label;tipAnchor=button;button.setAttribute('aria-describedby',tip.id);
         if(button.classList.contains('sub')){
             const help=document.createElement('small');help.textContent='Hold for more tools';tip.append(help);

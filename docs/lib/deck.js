@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
-import {E,clamp,copy,num,short,formatTime,near} from './core.js?v=38022ab4d8ca';
-import {Media} from './media.js?v=38022ab4d8ca';
-import {deckLayout} from './layout.js?v=38022ab4d8ca';
-import {viewport,setup,paint} from './render.js?v=38022ab4d8ca';
-import {fresh,sampleAnalysis,bounds,addKey,keyAt,displayTime,factor,opacity,title} from './model.js?v=38022ab4d8ca';
-import {$,$$,attempt,icon,toast,report} from './ui.js?v=38022ab4d8ca';
-import {bindDrawing} from './draw.js?v=38022ab4d8ca';
+import {E,clamp,copy,num,short,formatTime,near} from './core.js?v=24656aab6ee1';
+import {Media} from './media.js?v=24656aab6ee1';
+import {deckLayout} from './layout.js?v=24656aab6ee1';
+import {viewport,setup,paint} from './render.js?v=24656aab6ee1';
+import {fresh,sampleAnalysis,bounds,addKey,keyAt,displayTime,factor,opacity,title} from './model.js?v=24656aab6ee1';
+import {$,$$,attempt,icon,toast,report} from './ui.js?v=24656aab6ee1';
+import {bindDrawing} from './draw.js?v=24656aab6ee1';
 
 export class Deck {
     constructor(app,slot){
@@ -144,7 +144,7 @@ export class Deck {
         const w=this.stage.clientWidth,h=this.stage.clientHeight;
         if(!w||!h)return;
         const c=setup(this.canvas,w,h,Math.min(devicePixelRatio,2));
-        this.view=viewport(w,h,this.doc,this.zoom,...this.pan);
+        this.view=viewport(w,h,this.doc,this.zoom,...this.pan,this.t);
         const m=this.media,v=m.video,direct=m.direct;
         v.classList.toggle('video-layer',direct);
         if(direct){

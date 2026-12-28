@@ -1,5 +1,6 @@
 // Use only the generated demo and repository fixtures. Chrome uses an isolated
 // profile and synthetic camera and audio devices for this test.
+import {analysisChecks} from './analysis.mjs';
 import {chromium} from 'playwright-core';
 import {strict as assert} from 'node:assert';
 import {mkdtemp,readFile,writeFile} from 'node:fs/promises';
@@ -54,6 +55,7 @@ try {
     await start();
     assert.equal(await text(first+' .quality'),'Indexed');
     await page.screenshot({path:join(out,'desktop.png')});
+    console.log('PASS calibrated axes, native KVA, model constraints and stabilization',await page.evaluate(analysisChecks));
     const result=await page.evaluate(async()=>{
         const {E}=await window.moduleFor('./lib/core.js'),{frame}=await window.moduleFor('./lib/media.js');
         const plane=[10,10,140,15,107,96,19,93],m=E.Plane(plane,10,5);
@@ -153,10 +155,62 @@ try {
     if(video.name.endsWith('.mp4'))assert.equal(video.bytes.subarray(4,8).toString(),'ftyp');
     console.log('PASS image, spreadsheet, TRC, SRT, sequence and movie export',video.name,video.bytes.length);
     await reset();
+    await key('ArrowRight');await frames(2);
+    await menu('Video','kinogram');
+    await field('source').selectOption('keys');await field('columns').fill('2');
+    await field('width').fill('50');await field('reverse').check();await ok();
+    await q('.kino-grid').waitFor();
+    assert.equal(await q('[data-tile]').count(),4);
+    const tile=q('[data-tile="0"]'),r=await tile.boundingBox();
+    const pixels=()=>tile.locator('canvas').evaluate(c=>c.toDataURL().slice(-3000));
+    const before=await pixels();
+    await drag(r.x+r.width*.42,r.y+r.height*.4,r.x+r.width*.6,r.y+r.height*.4);
+    assert.notEqual(await pixels(),before);
+    await q('.fill-crops').click();
+    await q('.kino-controls .later').click();
+    await page.waitForFunction(()=>document.querySelector('.frame-label')?.textContent==='Frame 2');
+    await page.screenshot({path:join(out,'kinogram-preview.png')});
+    const kinogram=await download(()=>ok(),'kinogram.png');await waitJob();
+    assert.deepEqual([kinogram.bytes.readUInt32BE(16),kinogram.bytes.readUInt32BE(20)],[1282,1442]);
+    await frames(2);
+    console.log('PASS kinogram key images, tile editing, crop interpolation, PNG and restored position');
+    await reset();
     await cmd('two','#mainbar');await cmd('demo',second);await frames(1,1);
     await key('g');await field('value').fill('16');await ok();await frames(16,1);
     await cmd('sync-set','#joint');await cmd('both-next','#joint');await frames(2);await frames(17,1);
     await key('F8');await frames(1);await frames(16,1);
+    await key('g');await field('value').fill('28');await ok();await frames(28,1);await key('o');await key('F8');await frames(1);await frames(16,1);
+    await cmd('both-movie','#joint');
+    assert.equal(await field('layout').inputValue(),'side');
+    await field('size').selectOption('720');
+    const paired=await download(()=>ok(),'paired.mp4');await waitJob();
+    assert.match(paired.name,/-comparison\.(mp4|webm)$/);
+    assert.ok(paired.bytes.length>2000);
+    await frames(1);await frames(16,1);
+    await cmd('reset-zone',second);
+    if(paired.name.endsWith('mp4')){
+        const result=await page.evaluate(async bytes=>{
+            const v=document.createElement('video');v.muted=true;
+            v.src=URL.createObjectURL(new Blob([Uint8Array.from(bytes)],{type:'video/mp4'}));
+            try{
+                await new Promise((resolve,reject)=>{v.onloadeddata=resolve;v.onerror=reject});
+                const c=document.createElement('canvas');c.width=720;c.height=v.videoHeight;
+                const ctx=c.getContext('2d',{willReadFrequently:true});
+                const difference=()=>{
+                    ctx.drawImage(v,0,0);
+                    const a=ctx.getImageData(0,0,360,c.height).data,b=ctx.getImageData(360,0,360,c.height).data;
+                    return a.filter((p,i)=>Math.abs(p-b[i])>20).length;
+                };
+                const initial=difference();
+                await new Promise((resolve,reject)=>{v.onseeked=resolve;v.onerror=reject;v.currentTime=.3});
+                return [v.videoWidth,v.videoHeight,difference(),v.duration,initial];
+            }finally{URL.revokeObjectURL(v.src)}
+        },Array.from(paired.bytes));
+        assert.deepEqual(result.slice(0,2),[720,202]);assert.ok(result[2]>5000,'two different synchronized frames after the sync offset');
+        assert.ok(result[4]<1000,'both views start on frame 1 while the earlier one is clamped');
+        assert.ok(Math.abs(result[3]-.47)<.06,'duration '+result[3]);
+    }
+    console.log('PASS synchronized movie export and playhead restoration',paired.name);
     const joined=await download(()=>cmd('both-png','#joint'),'comparison.png');
     assert.equal(joined.bytes.readUInt32BE(16),2560);
     await key('F9');await q('#screens.merged').waitFor();
@@ -168,7 +222,7 @@ try {
     await key('F9');await cmd('both-next','#joint');await frames(2);await frames(17,1);
     console.log('PASS two screens, synchronization, stepping, overlay, combined images and project restore');
     await reset();
-    // Start on the center of the known knee marker. Measure the actual result 
+    // Start on the center of the known knee marker. Measure the actual result
     // coming back out of the UI, including file serialization and decoding.
     await page.mouse.click(547,383,{button:'right'});
     await q('#menu [data-item=track-path]').click();
@@ -185,6 +239,12 @@ try {
     },tracked.bytes.toString());
     console.log('Wasm template matching errors (pixels)',quality);
     assert.ok(quality.mean<1&&quality.maximum<1.7);
+    await cmd('stabilize-track','#sidepanel');
+    assert.match(await text('#sidepanel [data-cmd="stabilize-track"]'),/Stop stabilization/);
+    await menu('Image','stabilization');
+    assert.ok(await field('anchor').inputValue());
+    await close();await key('Control+z');
+    assert.match(await text('#sidepanel [data-cmd="stabilize-track"]'),/Stabilize on this track/);
     await key('Control+z');assert.equal(await text('.track-count'),'1 position');
     await key('Control+y');assert.equal(await text('.track-count'),'61 positions');
     await cmd('step-point','#sidepanel');await frames(62);

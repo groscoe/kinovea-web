@@ -21,8 +21,8 @@ try{
         const r=await b.boundingBox();
         return [r.x+r.width/2,r.y+r.height/2];
     };
-    const hold=async(b,duplicate=true)=>{
-        const [x,y]=await center(b);
+    const hold=async(b,duplicate=true,offset=[0,0])=>{
+        const [x,y]=(await center(b)).map((v,i)=>v+offset[i]);
         await finger('touchStart',x,y);
         await page.waitForTimeout(180);
         if(await b.getAttribute('title'))assert.ok(await tip.isVisible());
@@ -55,6 +55,10 @@ try{
     assert.ok(await menu.isVisible());
     await page.waitForTimeout(650);
     assert.ok(await menu.isVisible());
+    await arrow.tap();
+    assert.ok(await menu.isHidden());
+    await arrow.tap();
+    assert.ok(await menu.isVisible());
     await q('#menu [data-item="HumanModel"]').tap();
     assert.equal(await tool('HumanModel').getAttribute('aria-pressed'),'true');
     await hold(tool('HumanModel'));
@@ -66,6 +70,19 @@ try{
     await q('#menu [data-item="Bikefit"]').tap();
     assert.equal(await tool('Bikefit').getAttribute('aria-pressed'),'true');
     console.log('PASS direct arrow, repeated Human model holds, late context menu and compatibility click');
+    // Place the selected bike model and long-press its knee joint.
+    const scene=q('.scene');
+    await scene.tap();
+    assert.equal(await tool('pointer').getAttribute('aria-pressed'),'true');
+    await hold(scene,true,[-12,-20]);
+    assert.equal(await q('#menu h4').innerText(),'Bike fit');
+    await q('#menu [data-item="properties"]').tap();
+    await q('dialog [name=lockLengths]').check();
+    await q('dialog button.primary').tap();
+    await hold(scene,true,[-12,-20]);
+    await q('#menu [data-item="delete"]').tap();
+    assert.ok(await menu.isHidden());
+    console.log('PASS place, configure and delete a bike model by touch');
     await tool('pointer').tap();
     await hold(q('.scene'));assert.ok(await menu.isVisible());
     assert.ok(await q('#menu [data-item=properties]').isVisible());
@@ -76,5 +93,26 @@ try{
     assert.ok(await tip.isHidden());assert.ok(await menu.isHidden());
     assert.equal(await tool('pointer').getAttribute('aria-pressed'),'true');
     console.log('PASS long press on the drawing, tap outside to dismiss and horizontal scroll cancellation');
+    // Landscape phone with browser chrome taking up some of the height.
+    await page.setViewportSize({width:823,height:331});
+    await page.waitForTimeout(240);
+    const stage=await q('.scene').boundingBox();
+    assert.ok(stage.height>=145,'usable landscape picture '+stage.height);
+    await q('#menubar [data-cmd="menu:Video"]').tap();
+    assert.ok(await menu.isVisible());
+    await q('#menu [data-item="playback-mode"]').tap();
+    await hold(q('dialog .close'));
+    assert.ok(await tip.isVisible());assert.match(await tip.innerText(),/Close dialog/);
+    assert.ok(await q('dialog').isVisible());
+    await q('dialog .cancel').tap();
+    assert.ok(await tip.isHidden());
+    await tool('Bikefit').locator('..').locator('button.tool-options').tap();
+    assert.ok(await menu.isVisible());
+    const box=await menu.boundingBox();
+    assert.ok(box.y>=0&&box.y+box.height<=331);
+    await q('#menu [data-item="OpenPoseBody25"]').tap();
+    assert.equal(await tool('OpenPoseBody25').getAttribute('aria-pressed'),'true');
+    if(process.env.TEST_OUTPUT)await page.screenshot({path:process.env.TEST_OUTPUT+'/landscape.png'});
+    console.log('PASS landscape menus, scroll to final model and select on short screens');
     assert.deepEqual(errors,[]);
 }finally{await browser.close()}

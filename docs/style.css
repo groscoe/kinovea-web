@@ -280,7 +280,7 @@ button,.scene,#menu{-webkit-touch-callout:none;-webkit-user-select:none;user-sel
 button:not(.handle){touch-action:manipulation}
 #touch-tooltip{position:fixed;z-index:96;max-width:min(290px,calc(100vw - 16px));padding:7px 12px;color:#fff;background:#112735f5;box-shadow:0 2px 9px #08141e36;border-radius:6px;font:600 13px/1.4 system-ui,sans-serif;text-align:center;pointer-events:none;overflow-wrap:anywhere}
 #touch-tooltip small{display:block;color:#d6e7ee;font-size:11.5px;font-weight:400}
-body:has(dialog[open],#menu:not([hidden])) #touch-tooltip{display:none}
+body:has(dialog[open])>#touch-tooltip,body:has(#menu:not([hidden])) #touch-tooltip{display:none}
 @media (any-pointer:coarse),(max-width:960px){
   #menu{min-width:min(228px,calc(100vw - 10px));overscroll-behavior:contain;scrollbar-width:thin}
   #menu button{min-height:43px;padding-inline:9px;font-size:14px}
@@ -312,4 +312,61 @@ body:has(dialog[open],#menu:not([hidden])) #touch-tooltip{display:none}
     .drawbar button,.transport button,#mainbar button{height:30px;min-height:30px}
     .transport{height:35px}
   }
+}
+
+.kino-controls{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.kino-controls button{border-color:var(--border)}
+.kino-controls output{font:600 13px var(--mono);min-width:85px;text-align:center}
+.kino-grid{display:grid;width:100%;width:min(100%,max(310px,var(--fit)));margin:0 auto;grid-template-columns:repeat(var(--columns),minmax(0,1fr));gap:3px;padding:4px;background:#26323b;border-radius:6px}
+.kino-grid button{position:relative;padding:0;border:none;min-width:0;overflow:hidden;border-radius:1px}
+.kino-grid button[aria-pressed=true]::after{content:'';position:absolute;inset:0;box-shadow:inset 0 0 0 3px #ffcf4f;pointer-events:none}
+.kino-grid canvas{display:block;direction:ltr;width:100%;pointer-events:none}
+.kino-grid button.cropped{cursor:grab;touch-action:none}
+.kino-grid button.cropped:active{cursor:grabbing}
+
+/* A low landscape viewport still needs all eight menus. Put navigation
+   beside the main toolbar and pair the transport with the speed control. */
+@media (max-height:580px) and (min-width:540px){
+  #header{display:flex;align-items:center}
+  #header #menubar{display:flex;flex:0 1 420px;min-width:42%;padding-inline:5px;height:36px}
+  #header #menubar :is(.brand,.doc-title){display:none}
+  #header #menubar button{padding-inline:6px;font-size:12px}
+  #header #mainbar{width:50%;flex:1 1 auto;padding-inline:3px;height:36px;min-width:0}
+  #header #mainbar .split{margin-inline:2px}
+  #screens:not(.dual) .deck-controls,#screens.merged .deck-controls{
+    display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);
+    grid-template-areas:"drawing drawing" "zone timeline" "transport speed";
+    grid-template-rows:auto 30px 36px
+  }
+  #screens:not(.dual) .seekrow,#screens.merged .seekrow{display:contents}
+  .deck-controls .drawbar{grid-area:drawing}
+  .deck-controls .workrow{grid-area:zone;padding-block:2px}
+  .deck-controls .seekbar{grid-area:timeline;align-self:center;margin-inline:6px}
+  .deck-controls .time-fields{grid-area:speed;gap:3px;padding-inline:4px;height:auto}
+  .deck-controls .transport{grid-area:transport;padding-inline:3px}
+  .time-fields .speed{flex:1 1 80px;width:auto}
+  .time-fields .frame-counter,.time-fields .speed-label{display:none}
+  .transport-keys{gap:1px}
+  .transport button{padding-inline:3px}
+  .transport .play-button{min-width:39px}
+  .transport .exports{display:none}
+  .dual:not(.merged) .deck-info .dimensions,.dual:not(.merged) .deck-info .clip-fps{display:none}
+  .dual:not(.merged) .deck:not(.active-deck) .deck-controls{display:none}
+  .dual:not(.merged) .workrow{display:none}
+  .dual:not(.merged) .deck-controls .time-fields{height:27px}
+  .dual:not(.merged) .drawbar{min-height:34px;padding-block:1px}
+  .dual:not(.merged) .deck:not(.active-deck) .empty p,.empty>div>.icon{display:none}
+  .empty h2{font-size:14px;margin:4px 0}
+  .empty p{margin-bottom:6px}
+  #joint{padding-block:1px}
+  #sidepanel .notes{height:12vh;min-height:40px}
+  #sidepanel .panel-head{min-height:30px;padding-block:2px}
+  .inspect{padding:6px 10px;gap:4px}
+  .inspect p,.inspect h3{margin:0}
+  dialog section{padding:10px 14px;gap:9px}
+  dialog header,dialog footer{padding:6px 12px}
+}
+@media (max-height:580px) and (max-width:539px){
+  #header #menubar{display:flex}
+  #header #mainbar{display:none}
 }

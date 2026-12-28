@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0-only
-import {E,startCore,clamp,copy,near,short,uid} from './lib/core.js?v=38022ab4d8ca';
-import {$,$$,attempt,report,toast,esc,btn,icon,menu,ask} from './lib/ui.js?v=38022ab4d8ca';
-import {Deck} from './lib/deck.js?v=38022ab4d8ca';
-import {shellToolbar,panelLayout,syncLayout} from './lib/layout.js?v=38022ab4d8ca';
-import {entries,menuNames,context,subtools} from './lib/menus.js?v=38022ab4d8ca';
-import {demoFile,isVideo,isImage} from './lib/media.js?v=38022ab4d8ca';
-import {title,factor,positions,opacity,measure,fresh} from './lib/model.js?v=38022ab4d8ca';
-import {completeMany} from './lib/draw.js?v=38022ab4d8ca';
-import {paint,viewport} from './lib/render.js?v=38022ab4d8ca';
-import {updateSide,explorerView} from './lib/panel.js?v=38022ab4d8ca';
-import {runAction,properties,calibrate} from './lib/commands.js?v=38022ab4d8ca';
-import {loadFile} from './lib/io.js?v=38022ab4d8ca';
-import {bindControls} from './lib/touch.js?v=38022ab4d8ca';
+import {E,startCore,clamp,copy,near,short,uid} from './lib/core.js?v=24656aab6ee1';
+import {$,$$,attempt,report,toast,esc,btn,icon,menu,menuHide,ask} from './lib/ui.js?v=24656aab6ee1';
+import {Deck} from './lib/deck.js?v=24656aab6ee1';
+import {shellToolbar,panelLayout,syncLayout} from './lib/layout.js?v=24656aab6ee1';
+import {entries,menuNames,context,subtools} from './lib/menus.js?v=24656aab6ee1';
+import {demoFile,isVideo,isImage} from './lib/media.js?v=24656aab6ee1';
+import {title,factor,positions,opacity,measure,fresh} from './lib/model.js?v=24656aab6ee1';
+import {completeMany} from './lib/draw.js?v=24656aab6ee1';
+import {paint,viewport} from './lib/render.js?v=24656aab6ee1';
+import {updateSide,explorerView} from './lib/panel.js?v=24656aab6ee1';
+import {runAction,properties,calibrate} from './lib/commands.js?v=24656aab6ee1';
+import {loadFile} from './lib/io.js?v=24656aab6ee1';
+import {bindControls} from './lib/touch.js?v=24656aab6ee1';
 
 class Workbench {
     constructor(){
@@ -49,7 +49,13 @@ class Workbench {
         const d=this.active;if(!d)return;
         let msg='Open a video or drop it onto a playback screen.';
         if(d.ready){
-            const hint=d.many?'Click to add points. Press Enter or double-click to finish.':
+            const touch=navigator.maxTouchPoints>0;
+            const hint=touch?(d.many?'Tap to add points. Hold to finish.':
+                d.tool==='pointer'?'Drag handles. Hold for options. Pinch to zoom.':
+                d.tool==='Calibration'?'Drag along an object of known length.':
+                d.tool==='Plane'?'Place the corners, then hold to calibrate.':
+                d.tool==='Angle'?'Tap the vertex, then drag either end.':'Tap or drag to place. Select the hand to move.'):
+            d.many?'Click to add points. Press Enter or double-click to finish.':
             d.tool==='pointer'?'Drag a handle to adjust a drawing. Right-click for options.':
             d.tool==='Track'?'Click a point to start a trajectory.':
             d.tool==='Calibration'?'Drag along an object of known length.':
@@ -158,9 +164,13 @@ class Workbench {
             return menu(el,entries(this,d,name),k=>this.action(k,d));
         }
         if(cmd.startsWith('panel:')){this.panel(cmd.slice(6),true);return;}
-        if(cmd==='tool-menu'&&el&&d.ready)return subtools(d,el.closest('.tool-group').querySelector('button.sub'));
+        if(cmd==='tool-menu'&&el&&d.ready){
+            const anchor=el.closest('.tool-group').querySelector('button.sub');
+            if(el.matches('.tool-options')&&el.getAttribute('aria-expanded')==='true')return menuHide();
+            return subtools(d,anchor);
+        }
         if(cmd.startsWith('tool:')){
-            if(!d.ready)return;this.pauseGroup(d);d.setTool(cmd.slice(5));return;
+            if(!d.ready)return;menuHide();this.pauseGroup(d);d.setTool(cmd.slice(5));return;
         }
         if(cmd==='panel'){this.panel();return;}
         if(cmd==='explorer'){this.explorer.hidden=!this.explorer.hidden;this.update();return;}
@@ -246,6 +256,10 @@ class Workbench {
             }
             if(e.target.matches('textarea,select,input:not([type=range]),[contenteditable=true]'))return;
             const mod=e.ctrlKey||e.metaKey, k=e.key.toLowerCase(), d=this.active;
+            if(k==='arrowdown'&&e.target.matches('button.sub,button.tool-options')){
+                e.preventDefault();
+                this.action('tool-menu',d,e.target).then(()=>$('#menu button:not(:disabled)')?.focus()).catch(report);return;
+            }
             if(k==='enter'&&e.target.matches('button')&&!d.many)return;
             const cmd=mod?({z:e.shiftKey?'redo':'undo',y:'redo',x:'cut',c:e.shiftKey?'copy-image':'copy',v:'paste',
                 o:'open',l:'load',s:e.shiftKey?'png':'save',arrowleft:'prev-key',arrowright:'next-key',

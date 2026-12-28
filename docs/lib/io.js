@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
-import {E,clamp,copy,download,num,short,near,suggestName,at,formatTime,uid} from './core.js?v=38022ab4d8ca';
-import {btn,dialog,field,choice,checkbox,options,$,$$,esc,toast,ask} from './ui.js?v=38022ab4d8ca';
-import {demoFile,isImage,isVideo} from './media.js?v=38022ab4d8ca';
-import {renderFrame,getPNG,outputSize} from './render.js?v=38022ab4d8ca';
-import {readKva,writeKva,checkedDocument} from './kva.js?v=38022ab4d8ca';
-import {job,tableRows,csv} from './jobs.js?v=38022ab4d8ca';
-import {make,fresh,positions,angleTools,series,addKey,addSample,real,measure,matrix,factor,title} from './model.js?v=38022ab4d8ca';
-import {exportImages,exportMovie} from './video-export.js?v=38022ab4d8ca';
+import {E,clamp,copy,download,num,short,near,suggestName,at,formatTime,uid} from './core.js?v=24656aab6ee1';
+import {btn,dialog,field,choice,checkbox,options,$,$$,esc,toast,ask} from './ui.js?v=24656aab6ee1';
+import {demoFile,isImage,isVideo} from './media.js?v=24656aab6ee1';
+import {renderFrame,getPNG,outputSize} from './render.js?v=24656aab6ee1';
+import {readKva,writeKva,checkedDocument} from './kva.js?v=24656aab6ee1';
+import {job,tableRows,csv} from './jobs.js?v=24656aab6ee1';
+import {make,fresh,timingFor,positions,angleSubjects,series,addKey,addSample,real,measure,matrix,factor,title} from './model.js?v=24656aab6ee1';
+import {exportImages,exportMovie,comparison} from './video-export.js?v=24656aab6ee1';
+import {models} from './catalog.js?v=24656aab6ee1';
 
 const fileStem=name=>suggestName(name).toLowerCase();
 const projectName='Kinovea Web workspace';
@@ -45,7 +46,7 @@ async function restoreProject(a,data,files){
         await deck.load(chosen[i],!!entry.doc.video.demo);
         if(entry.doc.video.fps>0)deck.media.setFPS(entry.doc.video.fps);
         const restored=checkedDocument(entry.doc,deck.media.meta);
-        deck.setDocument(restored);
+        timingFor(restored.shapes,deck.media);deck.setDocument(restored);
         deck.zoom=clamp(Number(entry.zoom)||1,.1,24);
         deck.pan=[0,1].map(j=>clamp(Number(entry.pan?.[j])||0,-100000,100000));
         deck.speed=clamp(Number(entry.speed)||100,1,200);deck.loop=!!entry.loop;deck.reverse=!!entry.reverse;
@@ -138,6 +139,7 @@ export async function loadFile(a,d,f,files=[]){
     if(/\.srt$/i.test(f.name))return importSrt(d,text);
     if(/\.(csv|trc)$/i.test(f.name))return importTrajectory(d,text,/\.trc$/i.test(f.name));
     const incoming=readKva(text,d.media.meta);
+    timingFor(incoming.shapes,d.media);
     let merge=false;
     if(!paired&&(d.doc.keys.length||d.doc.shapes.length)&&(!d.media.demo||d.dirty)){
         const result=await dialog('Load annotations',`<p>${incoming.keys.length} key images and ${incoming.shapes.length} drawings or tracks.</p>`+
@@ -148,25 +150,20 @@ export async function loadFile(a,d,f,files=[]){
     if(merge){
         for(const key of incoming.keys){if(!d.doc.keys.some(k=>near(k.t,key.t)))d.doc.keys.push(key);}
         d.doc.keys.sort((a,b)=>a.t-b.t);
-        for(const s of incoming.shapes){if(d.doc.shapes.some(x=>x.id===s.id))s.id=uid();d.doc.shapes.push(s)}
+        const existing=new Set(d.doc.shapes.map(s=>s.id));
+        for(const s of incoming.shapes){
+            const original=s.id;
+            if(existing.has(original))s.id=uid();
+            if(incoming.cal.id===original)incoming.cal.id=s.id;
+            if(incoming.stabilization===original)incoming.stabilization=s.id;
+            existing.add(s.id);d.doc.shapes.push(s);
+        }
+        if(!d.doc.stabilization)d.doc.stabilization=incoming.stabilization;
         if(d.doc.cal.kind==='pixels')d.doc.cal=incoming.cal;
     }else {d.doc=incoming;d.dirty=false;}
     d.refresh();a.panel('keys',true);
     await d.seek(d.media.frame(d.doc.keys[0]?.t??d.doc.zone[0]));
     toast('Loaded '+incoming.keys.length+' key images and '+incoming.shapes.length+' objects.');
-}
-function combinedPNG(a){
-    if(!a.dual||!a.decks.every(d=>d.ready))throw new Error('Open a video on each screen first.');
-    const ds=$('#screens').classList.contains('inverted')?[...a.decks].reverse():a.decks;
-    const panels=ds.map(d=>renderFrame(d,document.createElement('canvas'),{timecode:a.timecode}));
-    const out=document.createElement('canvas');out.height=Math.max(...panels.map(c=>c.height));
-    out.width=a.merged?Math.max(...panels.map(c=>c.width)):panels.reduce((total,c)=>total+c.width,0);
-    const c=out.getContext('2d');
-    c.fillStyle='#1c272e';c.fillRect(0,0,out.width,out.height);
-    panels.forEach((panel,i)=>{
-        if(a.merged&&i===1)c.globalAlpha=a.alpha;
-        c.drawImage(panel,a.merged?(out.width-panel.width)/2:i*panels[0].width,(out.height-panel.height)/2);
-    });return out;
 }
 function stamps(d){
     const rows=[['Video time (s)','Time (s)','Frame','Key image','Comments','Object','Type','Measurement','Source points (px)']];
@@ -206,7 +203,8 @@ async function exportCSV(d){
     const choices=[['events','Key images and measurements'],['timers','Stopwatches and counters']];
     tracks.forEach(([i,s])=>{
         for(let n=0;n<s.p.length/2;n++)choices.push(['point:'+i+':'+n,s.name+' · point '+(n+1)]);
-        if(angleTools.includes(s.type))choices.push(['angle:'+i,s.name+' · angular kinematics']);
+        if(models[s.type]?.weights.length)choices.push(['point:'+i+':-1',s.name+' · center of mass']);
+        angleSubjects(s).forEach((joint,j)=>choices.push(['angle:'+i+':'+j,joint.name+' · angular kinematics']));
     });
     const q=await dialog('Export to spreadsheet',choice('what','Table',choices,'events')+checkbox('filter','Smooth track coordinates with Butterworth filter',false)+
         '<p class="help">CSV files use commas and a decimal point. Times are expressed in seconds from the time origin.</p>',{ok:'Export CSV'});
@@ -219,7 +217,11 @@ async function exportCSV(d){
         for(const s of d.doc.shapes)for(const [i,t] of s.events.entries())
             rows.push([s.name,s.type==='ChronoMulti'?(i%2?'Stop':'Start'):'Beat',real(d.doc,t),t]);
         for(const s of d.doc.shapes)for(const t of s.splits||[])rows.push([s.name,'Split',real(d.doc,t),t]);
-    }else rows=tableRows(series(d.doc,tracks[+id][1],Number(n)||0,kind==='angle',!!q.filter));
+    }else {
+        const s=tracks[+id][1],angular=kind==='angle';
+        const subject=angular?angleSubjects(s)[Number(n)||0]:s;
+        rows=tableRows(series(d.doc,subject,Number(n)||0,angular,!!q.filter));
+    }
     if(rows.length<2){toast('No rows to export in this table.');return;}
     download(nameOf(d)+'-'+kind+'.csv',csv(rows),'text/csv;charset=utf-8');
 }
@@ -247,7 +249,7 @@ export async function exportAction(a,d,cmd){
             download(nameOf(d)+'.srt',text+'\r\n','text/plain;charset=utf-8');return;
         }
         case 'png':case 'copy-image':case 'both-png':{
-            const canvas=cmd==='both-png'?combinedPNG(a):renderFrame(d,document.createElement('canvas'),{timecode:a.timecode});
+            const canvas=cmd==='both-png'?comparison(a).paint():renderFrame(d,document.createElement('canvas'),{timecode:a.timecode});
             const blob=getPNG(canvas);
             if(cmd==='copy-image'&&navigator.clipboard?.write&&window.ClipboardItem){
                 try{await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]);toast('Image copied.');return;}
@@ -257,6 +259,7 @@ export async function exportAction(a,d,cmd){
         }
         case 'key-images':return exportImages(a,d);
         case 'movie':return exportMovie(a,d);
+        case 'both-movie':return exportMovie(a,d,true);
         default:throw new Error('Unavailable command '+cmd);
     }
 }

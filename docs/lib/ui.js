@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
-import {desktop} from './catalog.js?v=38022ab4d8ca';
-import {symbols} from './icons.js?v=38022ab4d8ca';
-import {clamp} from './core.js?v=38022ab4d8ca';
+import {desktop} from './catalog.js?v=24656aab6ee1';
+import {symbols} from './icons.js?v=24656aab6ee1';
+import {clamp} from './core.js?v=24656aab6ee1';
 export const $=(q,r=document)=>r.querySelector(q);
 export const $$=(q,r=document)=>Array.from(r.querySelectorAll(q));
 export const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

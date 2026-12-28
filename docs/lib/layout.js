@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
-import {btn,icon,esc} from './ui.js?v=38022ab4d8ca';
-import {groups,title} from './model.js?v=38022ab4d8ca';
-import {desktop} from './catalog.js?v=38022ab4d8ca';
+import {btn,icon,esc} from './ui.js?v=24656aab6ee1';
+import {groups,title} from './model.js?v=24656aab6ee1';
+import {desktop} from './catalog.js?v=24656aab6ee1';
 export const toolIcon=type=>desktop[type]?type:({
     ArrowSquiggly:'spline',ArrowPolyline:'arrow-up-right',ArrowPolylineDash:'arrow-up-right',ArrowPolylineSquiggly:'spline',
     Polyline:'route',Polygon:'spline',Spotlight:'sun',Sticker:'smile',NumberSequence:'list-ordered',HorizontalDistance:'move-horizontal',
@@ -134,6 +134,6 @@ export function syncLayout(){
        <label class="alpha-control">Opacity <input type="range" aria-label="Overlay opacity" id="alpha" min="0" max="100" value="50"></label>
        <b class="spacer"></b>
        ${btn('both-prev','Both screens back','prev')+btn('both-play','Play or pause both','play')+btn('both-next','Both screens forward','next')}
-       ${btn('both-png','Export side-by-side image','image-down')}
+       ${btn('both-png','Save comparison image','image-down')+btn('both-movie','Export comparison video…','movie')}
     </div>`;
 }

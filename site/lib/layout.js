@@ -134,6 +134,6 @@ export function syncLayout(){
        <label class="alpha-control">Opacity <input type="range" aria-label="Overlay opacity" id="alpha" min="0" max="100" value="50"></label>
        <b class="spacer"></b>
        ${btn('both-prev','Both screens back','prev')+btn('both-play','Play or pause both','play')+btn('both-next','Both screens forward','next')}
-       ${btn('both-png','Export side-by-side image','image-down')}
+       ${btn('both-png','Save comparison image','image-down')+btn('both-movie','Export comparison video…','movie')}
     </div>`;
 }

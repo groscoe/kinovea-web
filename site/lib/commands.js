@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
 import {E,at,points,clamp,copy,uid,formatTime,near,num,short} from './core.js';
 import {dialog,field,choice,checkbox,options,toast,ask,esc,btn,icon,$,$$,menu} from './ui.js';
-import {fresh,keyAt,addKey,positions,addSample,moveShape,opacity,trackable,angleTools,title,modes,make,newPoints,measure,
-    matrix,units,updateCal,displayTime,real,stopwatch,factor,shapeColor,isModel,counters} from './model.js';
+import {fresh,timingFor,keyAt,addKey,positions,addSample,moveShape,opacity,trackable,angleTools,title,modes,make,newPoints,measure,
+    matrix,originOf,lineTurn,units,updateCal,displayTime,real,stopwatch,factor,shapeColor,isModel,counters} from './model.js';
 import {models} from './catalog.js';
 import {commitShape} from './draw.js';
 import {exportAction} from './io.js';
 import {chart,tracking,overview} from './analysis.js';
 import {camera} from './capture.js';
 import {showHelp} from './help.js';
+import {kinogram} from './kinogram.js';
 
 const swatches=['#ff7f00','#ed3237','#fbdb34','#68c73e','#009999','#04c8ff','#2767ed','#ab56da','#ec3b93','#ffffff','#21252a'];
 const palette=color=>`<div class="swatches">${swatches.map(c=>`<button type="button" title="${c}" aria-label="${c}" data-color="${c}" style="background:${c}"></button>`).join('')}</div>`+field('color','Color',color,'color');
@@ -32,14 +33,16 @@ export async function calibrate(app,d,s=d.shape,insert=false){
         `<p>The reference line is <b>${num(len,2)} pixels</b> long. Enter its real length.</p>${field('length','Length',old.length||1,'number',positive+' autofocus')}`;
     const data=await dialog(plane?'Calibrate plane':'Calibrate measure',content+
         choice('unit','Length unit',units,unit)+
-        (plane?'<p class="help">Place corners in order from the top left. The lower-left corner is the plane origin.</p>':checkbox('align','Use the reference line as the X axis',false))+
+        (plane?'<p class="help">Place corners in order from the top left. The origin starts at the lower-left corner.</p>':choice('axis','Reference axes',[['ImageAxes','Image axes'],['LineHorizontal','Use the line as the X axis'],['LineVertical','Use the line as the Y axis']],old.axis||'ImageAxes')+
+            checkbox('anchorOrigin','Set the origin at the start of the line',old.anchorOrigin))+
         checkbox('axes','Show coordinate system',d.doc.coordinates),{
         ok:'Calibrate',validate:x=>plane&&E.Plane(p,+x.width,+x.height).length!==9?'Place the four corners on a convex rectangle.':null});
     if(!data)return;
     if(insert)commitShape(d,s);else d.remember();
     d.doc.cal={id:s.id,kind:plane?'plane':'line',p:[...p],unit:data.unit,
-        origin:data.align?p.slice(0,2):old.origin||[0,d.media.h],
-        turn:data.align?E.Path(p)[5]*Math.PI/180:0,
+        origin:plane?at(p,3):data.anchorOrigin?p.slice(0,2):originOf(old)||[0,d.media.h],offset:[0,0],
+        axis:data.axis||'ImageAxes',anchorOrigin:!!data.anchorOrigin,
+        turn:plane?0:lineTurn(p,data.axis),
         ...(plane?{width:+data.width,height:+data.height}:{length:+data.length})};
     d.doc.coordinates=!!data.axes;s.show=true;s.digits=Math.max(s.digits,2);
     d.refresh();toast('Measurements calibrated in '+data.unit+'.');
@@ -59,7 +62,11 @@ export async function properties(a,d,s=d.shape){
         `<div class="form-grid">${checkbox('show','Show label',s.show)}${checkbox('background','Label background',s.background!==false)}
         ${checkbox('dashed','Dashed line',s.dashed)}${checkbox('filled','Filled',s.filled)}
         ${checkbox('locked','Locked',s.locked)}${isModel(t)?checkbox('uniform','Single model color',s.uniform):''}</div>`+
-        (s.samples.length?checkbox('trail','Show path',s.trail||t==='Track')+checkbox('fullTrail','Show complete path',s.fullTrail):'')+
+        (models[t]?.weights.length?checkbox('center','Show estimated center of mass',s.center):'')+
+        (models[t]?.lengths?checkbox('lockLengths','Lock segment lengths',s.lockLengths):'')+
+        (t==='TimeSegment'?field('fraction','Position between frames (%)',short((s.fraction??.5)*100,5),'number','min="0" max="100" step="any" required')+
+            '<p class="help">Drag the middle handle to set the time between the current frame and the next.</p>':'')+
+        (s.samples.length?checkbox('trail','Show path',s.trail??t==='Track')+checkbox('fullTrail','Show complete path',s.fullTrail):'')+
         (['Plane','Grid'].includes(t)?`<div class="form-grid">${intField('cols','Columns',s.cols||5,1,100)+intField('rows','Rows',s.rows||5,1,100)}</div>`:'')+
         (t==='Magnifier'?field('power','Magnification',s.power||2,'number','min="1" max="12" step=".25"'):'')+
         '<hr><h3>Visibility</h3>'+choice('scope','Display',visibilityModes,s.scope)+
@@ -76,7 +83,8 @@ export async function properties(a,d,s=d.shape){
     Object.assign(s,{name:q.name,text:q.text??s.text,color:q.color,width:+q.width,fontSize:+q.font,digits:+q.digits,mode:+q.mode||0,
         dashed:!!q.dashed,filled:!!q.filled,locked:!!q.locked,show:!!q.show,uniform:!!q.uniform,background:!!q.background,trail:!!q.trail,
         fullTrail:!!q.fullTrail,scope:q.scope,fade:+q.fade,opaque:+q.opaque,start:+q.start,end:+q.end,opacity:+q.opacity/100,
-        cols:+q.cols||5,rows:+q.rows||5,power:+q.power||2});
+        cols:+q.cols||5,rows:+q.rows||5,power:+q.power||2,center:!!q.center,lockLengths:!!q.lockLengths});
+    if(t==='TimeSegment')s.fraction=+q.fraction/100;
     d.refresh();
 }
 const visibilityModes=[['fade','Fade in and out'],['key','Key image only'],['all','Always visible'],['zone','Specific interval']];
@@ -84,6 +92,7 @@ function deleteShape(d,s){
     if(!s)return;
     d.remember();
     if(d.doc.cal.id===s.id)resetCal(d);
+    if(d.doc.stabilization===s.id)d.doc.stabilization=null;
     d.doc.shapes=d.doc.shapes.filter(x=>x!==s);
     d.selected=null;d.refresh();
 }
@@ -93,6 +102,9 @@ function duplicate(a,d,s,translate){
     const dt=d.t-s.t,off=translate?16/d.view.scale:0;
     n.id=uid();n.t=d.t;n.p=p.map(x=>x+off);n.name=s.name+' copy';n.locked=false;
     n.samples=n.samples.filter(k=>k.t+dt>=0&&k.t+dt<=d.media.duration).map(k=>({t:k.t+dt,p:k.p.map(x=>x+off)}));
+    timingFor([n],d.media);
+    if(s.start!=null)n.start+=dt;
+    if(s.end!=null)n.end+=dt;
     n.events=n.events.map(t=>t+dt);n.splits=n.splits?.map(t=>t+dt);
     commitShape(d,n);
 }
@@ -109,6 +121,7 @@ async function editKey(d) {
     d.remember();
     const t=d.media.time(+data.frame-1);
     for(const s of d.doc.shapes)if(near(s.t,k.t,.4/d.media.fps)&&!counters.includes(s.type))s.t=t;
+    timingFor(d.doc.shapes,d.media);
     Object.assign(k,{title:data.title,comment:data.comment,color:data.color,t});d.doc.keys.sort((a,b)=>a.t-b.t);
     d.refresh();await d.seek(+data.frame-1);
 }
@@ -144,7 +157,7 @@ async function playbackMode(d){
         }else m.mode=q.mode;
         await d.seek(m.frame(time),true,true);
         if(near(d.doc.capture,oldFps,.001))d.doc.capture=m.fps;
-        Object.assign(d.doc.video,m.meta);d.refresh();
+        Object.assign(d.doc.video,m.meta);timingFor(d.doc.shapes,m);d.refresh();
         if(m.mode==='browser')m.index?.decoder?.clear();
         if(m.mode!=='software')m.releaseSoftware();
     }catch(e){
@@ -164,7 +177,7 @@ async function timing(d){
         (m.index?'<p class="help">Indexed frames use their original presentation timestamps.</p>':'<p class="help">Enter the actual nominal frame rate to improve estimated stepping.</p>'),{ok:'Apply'});
     if(!r)return;
     const t=d.t;d.remember();m.setFPS(+r.fps);d.doc.capture=+r.capture;
-    Object.assign(d.doc.video,{fps:m.fps,count:m.count});await d.seek(m.frame(t));d.refresh();
+    Object.assign(d.doc.video,{fps:m.fps,count:m.count});timingFor(d.doc.shapes,m);await d.seek(m.frame(t));d.refresh();
 }
 async function imageSettings(d){
     const v=d.doc.view;
@@ -249,7 +262,7 @@ export async function runAction(a,d,cmd,el,p){
         case 'capture':return camera(a,d);
         case 'timecode':case 'time-format':case 'defaults':return prefs(a,d,cmd);
         case 'cal-tool':
-            if(s&&['Line','HorizontalDistance'].includes(s.type))return calibrate(a,d,s);
+            if(s?.type==='Line')return calibrate(a,d,s);
             d.setTool('Calibration');return;
         case 'plane-tool':
             if(s&&['Plane','Rectangle','Grid'].includes(s.type))return calibrate(a,d,s);
@@ -257,9 +270,33 @@ export async function runAction(a,d,cmd,el,p){
         case 'calibrate':return calibrate(a,d,s);
         case 'reset-cal':d.remember();resetCal(d);break;
         case 'coordinates':d.remember();doc.coordinates=!doc.coordinates;break;
-        case 'place-origin':
-            if(doc.cal.kind==='plane'){toast('A plane uses its bottom-left corner as origin.');return;}
-            d.remember();doc.cal.origin=p;doc.coordinates=true;break;
+        case 'axes-settings':{
+            const c=doc.cal,xy=originOf(c);
+            const f=(name,label,value)=>field(name,label,short(value,6),'number','step="any" required');
+            const q=await dialog('Coordinate system',
+                checkbox('visible','Show coordinate system',doc.coordinates)+
+                checkbox('grid','Show grid',doc.axes.grid)+checkbox('graduations','Show graduations',doc.axes.graduations)+
+                '<h3>Origin in image pixels</h3><div class="form-grid">'+f('x','X',xy[0])+f('y','Y',xy[1])+'</div>'+
+                '<h3>Offset in '+esc(c.unit)+'</h3><div class="form-grid">'+f('dx','X',c.offset?.[0]||0)+f('dy','Y',c.offset?.[1]||0)+'</div>'+
+                '<p class="help">The offset changes the measured coordinates while the axes stay in place.</p>',
+                {validate:x=>{
+                    const m=matrix({cal:{...c,origin:[+x.x,+x.y],customOrigin:true}});
+                    return m.length===9&&m.every(Number.isFinite)?'':'The origin is outside the usable calibration plane.';
+                }});
+            if(!q)return;
+            d.remember();doc.coordinates=!!q.visible;
+            Object.assign(doc.axes,{grid:!!q.grid,graduations:!!q.graduations});
+            if(!near(xy[0],+q.x)||!near(xy[1],+q.y)){
+                c.origin=[+q.x,+q.y];c.customOrigin=true;c.anchorOrigin=false;
+            }
+            c.offset=[+q.dx,+q.dy];break;
+        }
+        case 'place-origin':{
+            const m=matrix({cal:{...doc.cal,origin:p,customOrigin:true}});
+            if(m.length!==9||!m.every(Number.isFinite)){toast('Choose an origin in the calibrated plane.');return}
+            d.remember();doc.cal.origin=p;doc.cal.customOrigin=true;doc.cal.anchorOrigin=false;
+            doc.coordinates=true;doc.axes.t=t;break;
+        }
         case 'set-origin':d.setTool('Origin');return;
         case 'edit-key':return editKey(d);
         case 'delete-key':{
@@ -271,7 +308,7 @@ export async function runAction(a,d,cmd,el,p){
             doc.keys.splice(doc.keys.indexOf(k),1);doc.shapes=doc.shapes.filter(s=>!associated.includes(s));d.selected=null;break;
         }
         case 'clear':if(await ask('Clear annotations','Remove all drawings, tracks and key images? You can undo this change.','Clear')){
-            d.remember();doc.keys=[];doc.shapes=[];doc.imported=null;doc.data={};resetCal(d);d.selected=null;
+            d.remember();doc.keys=[];doc.shapes=[];doc.imported=null;doc.data={};doc.stabilization=null;resetCal(d);d.selected=null;
         }break;
         case 'properties':return properties(a,d);
         case 'style':{
@@ -299,7 +336,7 @@ export async function runAction(a,d,cmd,el,p){
         case 'adjust':return imageSettings(d);
         case 'restore-image':d.remember();doc.view=fresh(doc.video).view;d.fit();break;
         case 'models':{
-            const ret=await dialog('Observational reference',choice('tool','Posture model',Object.keys(models).filter(isModel).map(t=>[t,title(t)]),'HumanModel')+
+            const ret=await dialog('Observational reference',choice('tool','Posture model',Object.keys(models).filter(t=>!angleTools.includes(t)&&t!=='HorizontalDistance').map(t=>[t,title(t)]),'HumanModel')+
                 '<p class="help">Click on the video to place the model, then drag each joint into position.</p>',{ok:'Choose'});
             if(ret)d.setTool(ret.tool);return;
         }
@@ -317,12 +354,26 @@ export async function runAction(a,d,cmd,el,p){
                 if(!near(d.t,t)){addSample(s,d.t,pt);d.refresh()}
             }return;
         }
+        case 'stabilization':{
+            const paths=doc.shapes.filter(x=>x.type==='Track'&&x.samples.length>1);
+            if(!paths.length){toast('Track a fixed background feature across two or more frames first.');return}
+            const r=await dialog('Image stabilization',choice('anchor','Reference track',[['','Off'],...paths.map(x=>[x.id,x.name])],
+                doc.stabilization||paths.find(x=>x===s)?.id||paths[0].id)+
+                '<p class="help">Keeps the reference point in the same place on screen. Choose a stationary detail in the background. Measurements remain in the original image coordinates.</p>',{ok:'Apply'});
+            if(!r)return;
+            d.remember();doc.stabilization=r.anchor||null;break;
+        }
+        case 'stabilize-track':if(s?.type==='Track'&&s.samples.length>1){
+            d.remember();doc.stabilization=doc.stabilization===s.id?null:s.id;
+        }break;
         case 'clear-track':
             if(s&&await ask('Remove tracking','Keep the current position and clear the other tracked samples?','Clear')){
                 d.remember();s.p=[...positions(s,t)];s.samples=[];s.t=t;addKey(doc,t);
+                if(doc.stabilization===s.id)doc.stabilization=null;
             }break;
         case 'linear':case 'angular':case 'scatter':case 'angle-angle':return chart(a,d,cmd);
         case 'overview':return overview(a,d);
+        case 'kinogram':return kinogram(a,d);
         default:return exportAction(a,d,cmd);
     }
     d.refresh();

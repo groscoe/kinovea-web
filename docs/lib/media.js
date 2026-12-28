@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
-import {createFile,DataStream,Endianness} from '../vendor/mp4box/mp4box.all.mjs?v=38022ab4d8ca';
-import {E,clamp,waitEvent} from './core.js?v=38022ab4d8ca';
-import {SoftwareVideo} from './software.js?v=38022ab4d8ca';
+import {createFile,DataStream,Endianness} from '../vendor/mp4box/mp4box.all.mjs?v=24656aab6ee1';
+import {E,clamp,waitEvent} from './core.js?v=24656aab6ee1';
+import {SoftwareVideo} from './software.js?v=24656aab6ee1';
 
 const mobile=matchMedia('(pointer:coarse)').matches||/Android|iPhone|iPad/i.test(navigator.userAgent);
 const release=frame=>{if(frame?.close)frame.close();else if(frame)frame.width=frame.height=0};

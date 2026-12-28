@@ -1,16 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // Rendering uses CSS pixels. Matrix inversion maps interactions back to the
 // original footage, even when the image is rotated, mirrored, or letterboxed.
-import {E,at,points,clamp,num,formatTime} from './core.js?v=38022ab4d8ca';
-import {models} from './catalog.js?v=38022ab4d8ca';
-import {measure,opacity,matrix,positions,quads,isModel,angleTools,real} from './model.js?v=38022ab4d8ca';
+import {E,at,points,clamp,num,short,formatTime} from './core.js?v=24656aab6ee1';
+import {models} from './catalog.js?v=24656aab6ee1';
+import {measure,opacity,matrix,positions,quads,isModel,angleTools,real,modelCenter,cameraOffset} from './model.js?v=24656aab6ee1';
 
-export function viewport(w,h,d,zoom=1,dx=0,dy=0){
+export function viewport(w,h,d,zoom=1,dx=0,dy=0,t=0){
     const {w:iw,h:ih}=d.video,{rotation,mirror,aspect}=d.view;
     const rotated=rotation%180!==0,fw=aspect?ih*aspect:iw;
     const scale=Math.min(w/(rotated?ih:fw),h/(rotated?fw:ih))*zoom;
+    const [offsetX,offsetY]=d.stabilization?cameraOffset(d,t):[0,0];
     const transform=new DOMMatrix().translate(w/2+dx,h/2+dy).rotate(rotation)
-        .scale((mirror?-1:1)*scale*fw/iw,scale).translate(-iw/2,-ih/2);
+        .scale((mirror?-1:1)*scale*fw/iw,scale).translate(-iw/2+offsetX,-ih/2+offsetY);
     const inverse=transform.inverse();
     const map=(m,x,y)=>[m.a*x+m.c*y+m.e,m.b*x+m.d*y+m.f];
     return {w,h,scale,transform,
@@ -84,12 +85,36 @@ function image(c,src,v,d){
         c.filter=`brightness(${style.brightness}%) contrast(${style.contrast}%) saturate(${style.grayscale?0:style.saturation}%)`;
     c.drawImage(src,0,0,d.video.w,d.video.h);c.restore();
 }
-function drawAxes(c,d,v,m){
-    const inv=E.Inverse(m), [x,y]=E.Project([0,0],inv);
+function drawAxes(c,d,v){
+    const m=matrix(d,false),inv=E.Inverse(m),[x,y]=E.Project([0,0],inv);
     if(!Number.isFinite(x+y))return;
     const o=v.view(x,y);
     const q=E.Project([1,0,0,1],inv);
-    c.save();c.setLineDash([7,4]);
+    c.save();
+    const {grid,graduations}=d.axes||{};
+    if(grid||graduations){
+        const spacing=E.TickSpacing(m,[x,y],58/v.scale);
+        const steps=clamp(Math.ceil((v.w+v.h+Math.abs(o[0])+Math.abs(o[1]))/58),3,120);
+        for(let axis=0;axis<2;axis++){
+            const ticks=v.project(E.AxisTicks(m,spacing,steps,axis===1));
+            let last;
+            for(let j=0;j<ticks.length;j+=4){
+                const [a,b,u,w]=ticks.slice(j,j+4),px=dist([a,b],[u,w]),n=j/4-steps;
+                if(!n||!Number.isFinite(px)||px<.01||px>1e7)continue;
+                const dx=(u-a)/px,dy=(w-b)/px;
+                if(grid){
+                    const r=2*(Math.max(v.w,v.h)+Math.abs(a)+Math.abs(b));
+                    c.setLineDash([3,5]);stroke(c,[a-r*dx,b-r*dy,a+r*dx,b+r*dy],'#e6f3fc61',1);
+                }
+                if(!graduations||a<0||b<0||a>v.w||b>v.h||last&&dist(last,[a,b])<39)continue;
+                last=[a,b];c.setLineDash([]);
+                stroke(c,[a-5*dx,b-5*dy,a+5*dx,b+5*dy],'#fff',1.25);
+                const value=n*spacing+(d.cal.offset?.[axis]||0);
+                drawText(c,short(value,6),[a-dx*16,b-dy*16],'#fff',10,v,false);
+            }
+        }
+    }
+    c.setLineDash([7,4]);
     for(let i=0;i<2;i++){
         const a=v.view(...at(q,i)); const r=dist(o,a);
         if(!Number.isFinite(r)||r<=.0001)continue;
@@ -128,7 +153,7 @@ function drawOne(c,d,s,t,v,m,src,alpha,selected,hover,pixelScale,showHandles){
     c.save();c.globalAlpha=alpha;c.lineWidth=w;c.strokeStyle=color;c.lineCap='round';c.lineJoin='round';
     c.shadowColor='#091c32a1';c.shadowBlur=2.4;c.shadowOffsetY=1;
     if(s.dashed||kind.includes('Dash')) c.setLineDash([w*3.5,w*2.4]);
-    if((kind==='Track'||s.trail)&&s.samples.length){
+    if((s.trail??kind==='Track')&&s.samples.length){
         const through=s.fullTrail?s.samples:s.samples.filter(a=>a.t<=t+.00001);
         const trail=through.flatMap(a=>v.view(...at(a.p,s.tracePoint||0)));
         if(trail.length>=4){
@@ -139,23 +164,52 @@ function drawOne(c,d,s,t,v,m,src,alpha,selected,hover,pixelScale,showHandles){
     }
     if(isModel(kind)){
         const model=models[kind];
-        for(const [i,j,co,style] of model.segments){
+        hit.handles=model.handles;hit.segmentHandles=model.segmentHandles;
+        hit.polygons=model.polygons.map(indices=>indices.flatMap(i=>at(p,i)));
+        for(const [i,j,co,style,end,start,width] of model.segments){
             const path=[...at(p,i),...at(p,j)];
             if(path.length!==4)continue;
-            c.setLineDash(style==='Dash'?[4,3]:[]);
-            stroke(c,path,s.uniform?color:co||color,w);hit.paths.push(path);
+            c.setLineDash(s.dashed||style==='Dash'?[w*3,w*2]:[]);
+            const lineColor=s.uniform?color:co||color;
+            stroke(c,path,lineColor,w*width/2);hit.paths.push(path);
+            if(end)arrow(c,path,lineColor,w);
+            if(start)arrow(c,[...at(p,j),...at(p,i)],lineColor,w);
         }
         c.setLineDash([]);
-        for(const [i,j,k,,co] of model.angles){
+        for(const [indices,co,width] of model.paths){
+            const curve=Array.from(E.CardinalPath(indices.flatMap(i=>at(p,i)),12));
+            stroke(c,curve,s.uniform?color:co||color,w*width/2);hit.paths.push(curve);
+        }
+        hit.circles=model.circles.map(([i,r,co,width],n)=>{
+            const center=at(p,i);
+            const radius=v.scale*(s.radii?.[n]??r*Math.min(d.video.w/800,d.video.h/600));
+            disk(c,...center,radius,'',s.uniform?color:co||color,w*width/2);
+            return {center,radius,handle:model.circleHandles.includes(n)};
+        });
+        for(const [i,j,k,,co,mode] of model.angles){
             if(!show)continue;
             const q=[...at(p,i),...at(p,j),...at(p,k)];
             if(q.length!==6)continue;
-            const xy=angleArc(c,q,co||color,w);
-            const value=E.Angle(E.Project([...at(raw,i),...at(raw,j),...at(raw,k)],m),0);
+            const xy=angleArc(c,q,s.uniform?color:co||color,w);
+            const value=E.Angle(E.Project([...at(raw,i),...at(raw,j),...at(raw,k)],m),angleTools.includes(kind)?s.mode:mode);
             drawText(c,num(value,s.digits)+'°',xy,'#fff',Math.max(10,fs*.78),v);
         }
-        for(const xy of points(p))disk(c,...xy,3.5,color,'#fff',1);
-        show=false;
+        for(const i of model.handles)disk(c,...at(p,i),3.5,s.uniform?color:model.handleColors[i]||color,'#fff',1);
+        if(model.weights.length&&s.center){
+            const rawCenter=modelCenter(s,raw,m);
+            if(rawCenter.length){
+                const [cx,cy]=v.view(...rawCenter);
+                disk(c,cx,cy,7,'#fff','#182733',1.5);disk(c,cx,cy,4,'#008e7b');
+                labelAt=[cx,cy-22];
+            }
+        }
+        if(model.distance.length){const [i,j]=model.distance[0];labelAt=[(p[2*i]+p[2*j])/2,(p[2*i+1]+p[2*j+1])/2-20]}
+        show=show&&(model.distance.length>0||s.center&&model.weights.length>0);
+    } else if(kind==='TimeSegment'){
+        const [cx,cy]=E.Interpolate([x,y],[a,b],0,1,s.fraction??.5);
+        stroke(c,p,color,w);hit.paths.push(p);hit.p=[...p,cx,cy];
+        disk(c,x,y,4,color);disk(c,a,b,4,color);disk(c,cx,cy,6,'#fff',color,2.5);
+        labelAt=[cx,cy-21*pixelScale];
     } else if(angleTools.includes(kind)){
         const arms=[a,b,x,y,p[4],p[5]];
         stroke(c,arms,color,w);hit.paths.push(arms);
@@ -180,9 +234,9 @@ function drawOne(c,d,s,t,v,m,src,alpha,selected,hover,pixelScale,showHandles){
         labelAt=[x,y-reach-16];
     } else if(kind==='Curve'||kind==='ArrowCurve'){
         c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(a,b,p[4],p[5]);c.stroke();
-        hit.paths.push(Array.from({length:17},(_,i)=>i/16).flatMap(t=>[(1-t)**2*x+2*t*(1-t)*a+t*t*p[4],(1-t)**2*y+2*t*(1-t)*b+t*t*p[5]]));
+        hit.paths.push(Array.from(E.Curve(p,28)));
         if(kind==='ArrowCurve')arrow(c,p,color,w);
-        show=false;
+        labelAt=[a,b-18*pixelScale];
     } else if(kind==='NumberSequence'){
         disk(c,x,y,fs*.88,color,'#ffffff',1.5);c.fillStyle='#fff';c.textAlign='center';c.textBaseline='middle';c.font='bold '+fs+'px sans-serif';c.fillText(s.text,x,y);
         show=false;
@@ -210,8 +264,9 @@ function drawOne(c,d,s,t,v,m,src,alpha,selected,hover,pixelScale,showHandles){
         if(text)hit.label=drawText(c,text,labelAt,s.type==='Angle'?'#ffe591':s.text&&s.type==='Label'?s.color:'#fff',fs,v,s.background!==false,s.offset);
     }
     if(showHandles&&(selected||hover)&&!s.locked){
-        const all=points(p),active=selected;
+        const all=points(hit.p),active=selected;
         for(let i=0;i<all.length;i++){
+            if(hit.handles&&!hit.handles.includes(i))continue;
             if(kind==='Pencil'&&i!==0&&i!==all.length-1)continue;
             const [x,y]=all[i];
             disk(c,x,y,active?5:3.5,'#fff','#183749',1.8);
@@ -230,8 +285,9 @@ export function paint(c,d,src,t,v,opts={}){
     const hits=[];
     if(!opts.hidden){
         const m=matrix(d);
-        if(d.coordinates)drawAxes(c,d,v,m);
+        if(d.coordinates)drawAxes(c,d,v);
         for(const s of [...d.shapes,...(opts.draft?[opts.draft]:[])]){
+            if(s.id===d.stabilization)continue;
             let alpha=opacity(s,t,d);
             if(alpha<=.0001)continue;
             hits.push(drawOne(c,d,s,t,v,m,src,alpha,s.id===opts.selected,s.id===opts.hover,opts.pixelScale||1,opts.handles!==false));
@@ -246,6 +302,7 @@ export function hitTest(hits,x,y,r=9,prefer=null){
     for(const hit of [...hits].reverse()){
         const p=hit.p;
         for(let i=0;i<p.length;i+=2){
+            if(hit.handles&&!hit.handles.includes(i/2))continue;
             const d=E.Distance(x,y,p[i],p[i+1]);
             if(d>r || (hit.type==='Pencil'&&i!==0&&i!==p.length-2))continue;
             const score=d+(hit.id===prefer?-2:0);
@@ -265,10 +322,18 @@ export function hitTest(hits,x,y,r=9,prefer=null){
             if(Math.abs(delta-radius)<r)return {id,part:p.length>2?'rim':'body',index:1};
             if(delta<radius)return {id,part:'body',index:0};
         }
+        for(const [index,circle] of (item.circles||[]).entries()){
+            const delta=E.Distance(x,y,...circle.center);
+            if(circle.handle&&Math.abs(delta-circle.radius)<r*.7)return {id,part:'model-circle',index};
+            if(delta<circle.radius+r*.35)return {id,part:'body',index:0};
+        }
+        for(const key of Object.keys(item.segmentHandles||{})){
+            if(paths[key]&&E.Near(x,y,paths[key],false)<r*.82)return {id,part:'segment',index:+key};
+        }
         if(paths.some(path=>E.Near(x,y,path,closed)<r*.82))return {id,part:'body',index:0};
-        if(closed){
+        for(const poly of closed?[p]:item.polygons||[]){
             const region=new Path2D();
-            const pts=points(p);region.moveTo(...pts[0]);for(const xy of pts.slice(1))region.lineTo(...xy);region.closePath();
+            const pts=points(poly);region.moveTo(...pts[0]);for(const xy of pts.slice(1))region.lineTo(...xy);region.closePath();
             if(hitCanvas.isPointInPath(region,x,y))return {id,part:'body',index:0};
         }
     }
@@ -285,7 +350,7 @@ export function renderFrame(deck,canvas,options={}){
     const {doc,media}=deck;
     const [w,h]=options.size||outputSize(doc);
     const c=setup(canvas,w,h);
-    paint(c,doc,media.canvas,media.t,viewport(w,h,doc),{
+    paint(c,doc,media.canvas,media.t,viewport(w,h,doc,1,0,0,media.t),{
         handles:false,pixelScale:Math.max(.8,h/560),hidden:deck.hideDrawings,...options});
     return canvas;
 }

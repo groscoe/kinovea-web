@@ -57,6 +57,7 @@ function trackPanel(d){
           ${btn('track-selected','Track drawing…','track','Track drawing…','',''+(d.media.image?'disabled':''))}
           ${btn('frame-point','Add position at this frame','pin','Add position')}
           ${btn('step-point','Add position and advance one frame','step-forward','Add and step')}
+          ${s.type==='Track'&&s.samples.length>1?btn('stabilize-track','Stabilize on this track','crosshair',s.id===doc.stabilization?'Stop stabilization':'Stabilize on this track'):''}
           ${btn('clear-track','Remove tracking…','trash-2','Clear tracking','',''+(s.samples.length?'':'disabled'))}
           ${btn(angleTools.includes(s.type)?'angular':'linear','Kinematics…','activity','Kinematics…','',''+(s.samples.length>1?'':'disabled'))}</div>
           <div class="sample-list">${s.samples.length?`<label>Tracked positions<select class="sample-time"><option value="">Go to a sample…</option>${options(s.samples.slice(0,4000).map((v,i)=>[i,displayTime(doc,v.t)]),'')}</select></label>`:''}</div>`:

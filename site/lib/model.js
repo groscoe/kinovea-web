@@ -25,14 +25,15 @@ export const quads=['Plane','Grid','Rectangle'];
 export const lines=['Line','Arrow','ArrowDash','ArrowSquiggly','TimeSegment','HorizontalDistance','Calibration'];
 export const counters=['Clock','Counter','ChronoMulti','Cadence'];
 export const toolTypes=new Set([...groups.flat(),'Track','Calibration','Origin','Magnifier']);
-export const isModel=t=>Object.hasOwn(models,t)&&!['AngleToVertical','AngleToHorizontal','HorizontalDistance'].includes(t);
+export const isModel=t=>Object.hasOwn(models,t);
 export const keeps=t=>!!standard[t]?.keep||t==='NumberSequence';
 export const trackable=t=>angleTools.includes(t)||isModel(t)||lines.includes(t)||quads.includes(t)||['Track','CrossMark','Label','Circle','Spotlight'].includes(t);
 export const shapeColor=t=>standard[t]?.color||({Track:'#7c3aed',Label:'#7036b2',Pencil:'#df2727',CrossMark:'#cd3029',Plane:'#19bdbe',Grid:'#19bdbe',Calibration:'#fe8e26',Clock:'#fff4ca'})[t]||'#ef6223';
-export const units=['mm','cm','m','km','in','ft','yd','mi'];
+export const units=['mm','cm','m','in','ft','yd','%'];
 export function fresh(meta) {
-    return {version:1,title:'',video:{...meta},capture:meta.fps,zero:0,zone:[0,meta.duration],locked:false,
-        sync:0, keys:[],shapes:[],cal:{kind:'pixels',unit:'px',origin:[0,meta.h],turn:0},coordinates:false,
+    return {version:1,title:'',stabilization:null,video:{...meta},capture:meta.fps,zero:0,zone:[0,meta.duration],locked:false,
+        sync:0, keys:[],shapes:[],cal:{kind:'pixels',unit:'px',origin:[0,meta.h],offset:[0,0],turn:0},coordinates:false,
+        axes:{grid:false,graduations:false,id:uid(),t:0},
         view:{mirror:false,rotation:0,contrast:100,brightness:100,grayscale:false,aspect:0,saturation:100},
         data:{},defaults:{fade:20,opaque:1,scope:'fade',digits:1}, imported:null};
 }
@@ -50,10 +51,16 @@ export const real=(d,t)=>E.Seconds(t,d.zero,factor(d));
 export function displayTime(d,t,mode='clock'){
     return formatTime(real(d,t),mode,d.capture);
 }
-export function matrix(d){
-    const c=d.cal;
+export const lineTurn=(p,axis)=>E.LineTurn(p,axis==='LineHorizontal'?1:axis==='LineVertical'?2:0);
+export const originOf=c=>c.kind==='plane'&&!c.customOrigin?at(c.p,3):c.origin;
+export function baseMatrix(c){
     if(c.kind==='plane')return E.Plane(c.p,c.width,c.height);
-    return E.Scale(c.kind==='line'?c.p:[0,0,1,0],c.kind==='line'?c.length:1,...c.origin,c.turn||0);
+    if(c.kind==='line')return E.Scale(c.p,c.length,c.p[0],c.p[1],c.axis?lineTurn(c.p,c.axis):c.turn||0);
+    return E.Scale([0,0,1,0],1,0,0,0);
+}
+export function matrix(d,offset=true){
+    const c=d.cal;
+    return E.Rebase(baseMatrix(c),originOf(c),offset&&c.offset?c.offset:[0,0]);
 }
 export function keyAt(d,t){return d.keys.find(x=>near(x.t,t,.42/d.video.fps))}
 export function addKey(d,t,text=''){
@@ -67,7 +74,8 @@ export function addKey(d,t,text=''){
 export function make(type,p,t,d,extra={}) {
     const def=d.defaults;
     return {id:uid(),type,p:[...p],t,name:title(type),color:shapeColor(type),width:2,show:true,
-        digits:def.digits,mode:0,opacity:1,text:'',offset:[0,0],samples:[],
+        digits:def.digits,mode:angleTools.includes(type)?models[type]?.angles[0]?.[5]||0:0,
+        opacity:1,text:'',offset:[0,0],samples:[],fraction:.5,
         fade:def.fade,opaque:def.opaque,scope:counters.includes(type)||type==='Track'||type==='NumberSequence'?'all':def.scope,
         filled:false,locked:false,events:[],...extra};
 }
@@ -105,52 +113,64 @@ export function opacity(s,t,d){
     if(s.scope==='key')return near(t,s.t,.42/d.video.fps)?s.opacity:0;
     return s.opacity*E.Fading(t,s.samples[0]?.t??s.t,s.samples.at(-1)?.t??s.t,d.video.fps,s.opaque,s.fade);
 }
-export function newPoints(type,[x,y],size) {
-    if(['Angle','AngleToHorizontal','AngleToVertical'].includes(type))return [x,y,x+size,y,x,y-size];
+export function newPoints(type,[x,y],size,video={}) {
+    if(type==='Angle')return [x,y,x+size,y,x,y-size];
     if(quads.includes(type))return [x,y,x+size*2,y,x+size*2,y+size,x,y+size];
     if(type==='Curve'||type==='ArrowCurve')return [x,y,x+size*.75,y-size*.5,x+size*1.5,y];
     if(type==='Circle'||type==='Spotlight'||type==='Magnifier')return [x,y,x+size,y];
-    if(lines.includes(type))return [x,y,x+size*1.5,y];
+    if(lines.includes(type)&&!isModel(type))return [x,y,x+size*1.5,y];
     if(isModel(type)){
-        const base=models[type].p;
-        const pts=points(base),ys=pts.map(q=>q[1]),xs=pts.map(q=>q[0]);
-        const mx=(Math.min(...xs)+Math.max(...xs))/2,my=(Math.min(...ys)+Math.max(...ys))/2;
-        const scale=size*4/Math.max(100,Math.max(...ys)-Math.min(...ys),Math.max(...xs)-Math.min(...xs));
-        return base.map((n,i)=>i%2?y+(n-my)*scale:x+(n-mx)*scale);
+        return Array.from(E.ModelPlacement(models[type].p,x,y,size*4,video.w||0,video.h||0));
     }
     return [x,y];
 }
 export function dragPoints(type,base,end){
     const [x,y]=base,[a,b]=end;
     if(quads.includes(type))return [x,y,a,y,a,b,x,b];
-    if(type==='Angle'||type==='AngleToVertical')return [x,y,a,b,x,y-E.Distance(x,y,a,b)];
-    if(type==='AngleToHorizontal')return [x,y,x+E.Distance(x,y,a,b),y,a,b];
+    if(type==='Angle')return [x,y,a,b,x,y-E.Distance(x,y,a,b)];
     if(type==='Curve'||type==='ArrowCurve')return [x,y,(x+a)/2+(b-y)*.25,(y+b)/2-(a-x)*.25,a,b];
     return [x,y,a,b];
 }
-export function editPoint(s,p,i,q,constrain=false){
+export function setModelRadii(s,size){
+    const model=models[s.type];
+    if(!model?.circles.length)return;
+    const scale=E.ModelRatio(model.p,size);
+    s.radii=model.circles.map(([,r])=>scale*r);
+}
+export function editPoint(s,p,i,q,constrain=false,d=null){
+    if(isModel(s.type)){
+        const rules=models[s.type].rules[i]||[];
+        return Array.from(E.MoveJoint(p,i,...q,constrain,!!s.lockLengths,rules,d?matrix(d):[1,0,0,0,1,0,0,0,1]));
+    }
     const a=[...p],k=i*2;
-    if(constrain && i && a.length>=4)q=Array.from(E.Snap(a[0],a[1],...q,15));
+    if(constrain && i && a.length>=4)q=Array.from(E.Snap(a[0],a[1],...q,45));
     if(s.type==='Rectangle'||s.type==='Grid'){
         const v=i*2,nb=((i+1)%4)*2,prev=((i+3)%4)*2;
         a[(i%2?nb:prev)]=q[0];a[(i%2?prev:nb)+1]=q[1];
     }
     a[k]=q[0];a[k+1]=q[1];
-    if(s.type==='AngleToHorizontal')a[3]=a[1];
-    if(s.type==='AngleToVertical')a[4]=a[0];
     return a;
 }
-export function stopwatch(s,t,d){
-    let total=0;
-    for(let i=0;i<s.events.length;i+=2){
-        const on=s.events[i],off=s.events[i+1]??t;
-        if(on<=t)total+=E.Seconds(Math.min(off,t),on,factor(d));
-    }
-    return total;
-}
+export function stopwatch(s,t,d){return E.Elapsed(s.events,t,factor(d))}
 export function anglePoints(s,p){
-    if(s.type!=='Goniometer')return p;
-    const [x,y,a,b,c,d,e,f]=p;return [a,b,x,y,a+e-c,b+f-d];
+    const angle=models[s.type]?.angles[s.joint||0];
+    return angle?angle.slice(0,3).flatMap(i=>at(p,i)):p;
+}
+export function modelCenter(s,p,m){
+    const weights=models[s.type]?.weights;
+    if(!weights?.length||p.length!==weights.length*2)return [];
+    return Array.from(E.WeightedCenter(p,weights,m));
+}
+export function cameraOffset(d,t){
+    const anchor=d.shapes.find(s=>s.id===d.stabilization);
+    if(!anchor?.samples.length)return [0,0];
+    return E.Translated([0,0],anchor.samples[0].p,positions(anchor,t));
+}
+export function angleSubjects(s){
+    if(angleTools.includes(s.type))return [s];
+    return (models[s.type]?.angles||[]).map((angle,joint)=>({
+        ...s,joint,mode:angle[5],name:s.name+' · '+(angle[3]||'Angle '+(joint+1))
+    }));
 }
 export function angleValue(s,p,m){
     return E.Angle(E.Project(anglePoints(s,p),m),s.mode);
@@ -159,8 +179,7 @@ export function measure(s,p,d,t,m=matrix(d)){
     const kind=s.type;
     const u=d.cal.unit;
     const fmt=(v,unit=u)=>num(v,s.digits)+(unit?' '+unit:'');
-    const seconds=x=>formatTime(E.Seconds(x,d.zero,factor(d)));
-    if(kind==='Clock')return seconds(t);
+    if(kind==='Clock')return formatTime(E.Seconds(t,s.clockOrigin??d.zero,factor(d)));
     if(kind==='ChronoMulti')return formatTime(stopwatch(s,t,d));
     if(kind==='Counter')return String(s.events.filter(v=>v<=t+.00001).length);
     if(kind==='Cadence')return num(E.Cadence(s.events.filter(v=>v<=t+.00001),factor(d)),1)+' /min';
@@ -170,18 +189,29 @@ export function measure(s,p,d,t,m=matrix(d)){
         const [x,y]=E.Project(p.slice(0,2),m);
         return '('+num(x,s.digits)+', '+num(y,s.digits)+') '+u;
     }
-    if(kind==='TimeSegment')return formatTime(E.Seconds(t,s.t,factor(d)));
+    if(kind==='TimeSegment'){
+        const time=E.Between(s.t,s.next??s.t+1/d.video.fps,s.fraction??.5,d.zero,factor(d));
+        return num(time,Math.min(7,Math.max(4,Math.ceil(Math.log10(d.capture))+2)))+' s';
+    }
+    if(models[kind]?.weights?.length&&s.center){
+        const xy=E.Project(modelCenter(s,p,m),m);
+        return xy.length?'Center of mass · ('+num(xy[0],s.digits)+', '+num(xy[1],s.digits)+') '+u:'';
+    }
+    if(models[kind]?.distance?.length){
+        const [i,j]=models[kind].distance[0];
+        return fmt(E.Path(E.Project([...at(p,i),...at(p,j)],m))[0]);
+    }
     if(kind==='Calibration')return fmt(E.Path(p)[0],'px');
     if(p.length<4)return '';
-    const q=E.Project(p,m),path=E.Path(q);
+    const q=E.Project(['Curve','ArrowCurve'].includes(kind)?E.Curve(p,64):p,m),path=E.Path(q);
     if(kind==='Circle')return s.mode===1?fmt(path[6]):s.mode===2?fmt(path[7],u+'²'):s.mode===3?fmt(path[8]):'r '+fmt(path[0]);
     if(kind==='Rectangle'||kind==='Polygon'||kind==='Plane'||kind==='Grid')
         return s.mode===1?fmt(path[4]):s.mode===2?fmt(E.Path(q.slice(0,4))[0])+' × '+fmt(E.Path(q.slice(2,6))[0]):fmt(path[1],u+'²');
     if(kind==='HorizontalDistance')return fmt(Math.abs(path[2]));
-    if(kind==='Line'||kind==='Polyline'||kind==='Pencil'||kind.startsWith('Arrow')){
+    if(kind==='Line'||kind==='Curve'||kind==='Polyline'||kind==='Pencil'||kind.startsWith('Arrow')){
         if(s.mode===1)return fmt(path[2]);if(s.mode===2)return fmt(path[3]);
         if(s.mode===3)return num(path[5],s.digits)+'°';
-        if(s.mode===4)return fmt(-path[3]/path[2]*100,'%');
+        if(s.mode===4)return fmt(E.Slope(q),'%');
         return fmt(path[0]);
     }
     return '';
@@ -191,7 +221,7 @@ export function modes(s){
     if(angleTools.includes(t))return ['Angle','Signed angle','Supplementary','Reflex','Signed clockwise','Counterclockwise 0–360°'];
     if(['Rectangle','Polygon','Plane','Grid'].includes(t))return ['Area','Perimeter','Width × height'];
     if(t==='Circle')return ['Radius','Diameter','Area','Circumference'];
-    if(['Line','Polyline','Pencil'].includes(t)||t.startsWith('Arrow'))return ['Length','Horizontal','Vertical','Orientation','Slope'];
+    if(['Line','Curve','Polyline','Pencil'].includes(t)||t.startsWith('Arrow'))return ['Length','Horizontal','Vertical','Orientation','Slope'];
     return [];
 }
 export function series(d,s,point=0,angular=false,smooth=false) {
@@ -202,10 +232,18 @@ export function series(d,s,point=0,angular=false,smooth=false) {
             data:E.Angular(times,angles,d.zero,factor(d),smooth)};
     }
     const u=d.cal.unit,v=u+'/s',a=u+'/s²';
-    const triples=sam.flatMap(a=>[a.t,...at(a.p,point)]);
+    const triples=sam.flatMap(a=>[a.t,...(point===-1?modelCenter(s,a.p,m):at(a.p,point))]);
     return {names:['Time','X','Y','Displacement X','Displacement Y','Distance','Velocity X','Velocity Y','Speed','Acceleration X','Acceleration Y','Acceleration'],
         units:['s',u,u,u,u,u,v,v,v,a,a,a],stride:12,
         data:E.Trajectory(triples,m,d.zero,factor(d),smooth)};
+}
+// Resolve the end of a time segment from this clip's presentation table,
+// including after a native import or moving its key image.
+export function timingFor(shapes,media){
+    for(const s of shapes)if(s.type==='TimeSegment'){
+        const next=media.frame(s.t)+1;
+        s.next=next<media.count?media.time(next):s.t+1/media.fps;
+    }
 }
 export function bounds(d,media){
     return [media.frame(d.zone[0]),media.frame(d.zone[1])];
@@ -213,8 +251,13 @@ export function bounds(d,media){
 export function defaultShow(t){return !['Pencil','Rectangle','CrossMark','Grid','Plane','Spotlight','Curve','Magnifier'].includes(t)&&!t.startsWith('Arrow')}
 export function updateCal(d,s){
     if(d.cal.id!==s.id)return;
-    const prior=d.cal.p;
+    const prior={...d.cal};
     d.cal.p=[...s.p];
+    if(d.cal.kind==='line'&&d.cal.axis&&d.cal.axis!=='ImageAxes'){
+        d.cal.turn=lineTurn(s.p,d.cal.axis);
+    }
+    if(d.cal.anchorOrigin)d.cal.origin=s.p.slice(0,2);
+    if(d.cal.kind==='plane'&&!d.cal.customOrigin)d.cal.origin=at(s.p,3);
     const m=matrix(d);
-    if(m.length!==9 || m.some(n=>!Number.isFinite(n)))d.cal.p=prior;
+    if(m.length!==9 || m.some(n=>!Number.isFinite(n))){d.cal=prior;s.p=[...prior.p]}
 }

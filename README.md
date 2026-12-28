@@ -16,9 +16,18 @@ An independent, browser-based port of the Kinovea motion analysis workflow. The 
 6. For a comparison, use **View → Two playback screens**. Align two events, synchronize, step together, and try the overlay with **F9**.
 7. Save annotations with **Ctrl+S** or **⌘S**. Keep the original clip. A KVA file contains the analysis, and **Save web project** stores both screens and their relationship. Reopen a project with its original media. Use **Help → Keyboard shortcuts** for the full list.
 
+## Motion analysis and export
+
+- Under **Tools → Configure coordinate system**, show axes, graduations or a grid. The origin uses source image pixels. Readout offsets use the calibrated unit. A line calibration can also define the X or Y direction.
+- Choose **Human model** or another template, place it on the video, then drag the joints. Open **Configuration** on Human model for the estimated center of mass or on Bike fit to lock segment lengths. For slow motion, set the capture rate before measuring time. The middle handle of a **Time segment** interpolates between neighboring frames.
+- For a shaky camera, track a stationary background feature. Under **Image → Image stabilization**, choose that track. This shifts the view and the exported picture together with the drawings. Measurements keep their original coordinates. It compensates for translation only.
+- For an angle-angle diagram, track two angles or two joints of a model. The plot and CSV cover only the time common to both tracks, with positions interpolated between samples. Select a plotted point to jump to its frame.
+- **Video → Kinogram** combines 2 to 36 poses in one PNG, from key images or evenly timed frames in the working zone. Choose a smaller crop, drag the first and last tiles into place and select **Interpolate crops** to follow the subject. You can still adjust any tile individually.
+- **File → Export comparison video** saves two synchronized views side by side, stacked or overlaid. The active video's working zone sets the duration. The other view holds its nearest boundary frame outside its working zone.
+
 ## Compatibility
 
-Use a current desktop browser. An **Indexed** badge means the player mapped the MP4 sample table and can decode by presentation timestamp with WebCodecs. H.264 MP4 is the best starting point. Fallback browser seeking is approximate. On phones, large videos use a native video layer with drawings above it. If the picture looks black, tap the playback badge or choose **Video → Playback mode → Software decoder (Wasm)**. This uses an independent local FFmpeg decoder. **Browser video** and **Decoded frames** (or **Canvas frames**) switch back to the browser's decoders. Check **Video → Configure video timing** for the recording rate, especially for slow motion. Media format support, shortcuts, camera access and export codecs depend on the browser and operating system.
+Use a current browser. An **Indexed** badge means the player mapped the MP4 sample table and can decode by presentation timestamp with WebCodecs. H.264 MP4 is the best starting point. Fallback browser seeking is approximate. On phones, large videos use a native video layer with drawings above it. If the picture looks black, tap the playback badge or choose **Video → Playback mode → Software decoder (Wasm)**. This uses an independent local FFmpeg decoder. **Browser video** and **Decoded frames** (or **Canvas frames**) switch back to the browser's decoders. Check **Video → Configure video timing** for the recording rate, especially for slow motion. Media format support, shortcuts, camera access and export codecs depend on the browser and operating system.
 
 When the browser cannot open a clip, the app automatically tries an optional FFmpeg worker. It reads local file slices and supports a subset of codecs, including H.264, HEVC, Motion JPEG, MPEG-4 Part 2 and ProRes. Software playback is silent and can run slower than real time. It preserves source coordinates but can resample large images for display, tracking and export (longest side up to 1920 pixels on touch devices and 4096 elsewhere). The optional module is downloaded only when needed. Unsupported files can still fail.
 
@@ -53,7 +62,7 @@ npm test
 
 The static build versions its script, style and engine URLs together. Check **Help → About Kinovea Web** for the build identifier.
 
-Set `CHROME_PATH` for another Chromium executable and `BASE_URL` for a deployed instance. The tests use an isolated browser profile, the generated demo, synthetic camera input and test fixtures. No user's video is required.
+Set `CHROME_PATH` for another Chromium executable and `BASE_URL` for a deployed instance. The tests use an isolated browser profile, the generated demo, synthetic camera input and test fixtures. The touch tests exercise long presses, repeated Android context events, scrolling, tool selection and model editing in portrait and landscape. No user's video is required.
 
 - `engine/upstream/` contains Kinovea geometry, filtering, statistics and timeline sources. `engine/` adds the WebAssembly exports, time mapping, calibration and tracking.
 - `decoder/` and `site/decoder/` implement the optional worker. To rebuild its checked-in Wasm and JavaScript, put Emscripten 3.1.34 on your PATH and run `sh scripts/build-decoder.sh` before building the site. The script extracts the included unmodified FFmpeg release, builds static libraries without networking or threads, and links the reader. Only the worker uses these libraries.

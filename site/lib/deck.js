@@ -144,7 +144,7 @@ export class Deck {
         const w=this.stage.clientWidth,h=this.stage.clientHeight;
         if(!w||!h)return;
         const c=setup(this.canvas,w,h,Math.min(devicePixelRatio,2));
-        this.view=viewport(w,h,this.doc,this.zoom,...this.pan);
+        this.view=viewport(w,h,this.doc,this.zoom,...this.pan,this.t);
         const m=this.media,v=m.video,direct=m.direct;
         v.classList.toggle('video-layer',direct);
         if(direct){
