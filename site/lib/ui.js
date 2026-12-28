@@ -25,6 +25,12 @@ export function toast(message,delay=3600){
 }
 export function report(e) {console.error(e);toast(e.message||String(e),6500);}
 export const attempt=f=>(...args)=>Promise.resolve().then(()=>f(...args)).catch(report);
+export function clampToScreen(el,x,y,gap=3){
+    const vp=window.visualViewport,left=vp?.offsetLeft||0,top=vp?.offsetTop||0;
+    const w=vp?.width||innerWidth,h=vp?.height||innerHeight;
+    el.style.left=clamp(x,left+gap,Math.max(left+gap,left+w-el.offsetWidth-gap))+'px';
+    el.style.top=clamp(y,top+gap,Math.max(top+gap,top+h-el.offsetHeight-gap))+'px';
+}
 export function menuHide(){
     const m=$('#menu');
     m.hidden=true; m.replaceChildren();m.onclick=null;
@@ -41,20 +47,28 @@ export function menu(anchor,items,callback,{x,y,above=false}={}){
         const [key,title,glyph,shortcut,disabled,selected]=i;
         return `<button type="button" role="menuitem" data-item="${esc(key)}" ${disabled?'disabled':''} class="${selected?'marked':''}"><i>${selected?icon('check'):glyph?icon(glyph):''}</i><span>${esc(title)}</span><kbd>${esc(shortcut)}</kbd></button>`;
     }).join('');
-    menu.hidden=false; menu.style.left='0px';menu.style.top='0px';
+    menu.hidden=false;menu.style.left='0px';menu.style.top='0px';menu.style.maxHeight='';
+    menu.scrollTop=0;
+    const tip=$('#touch-tooltip');if(tip)tip.hidden=true;
     anchor?.setAttribute('aria-expanded','true');
     const r=anchor?.getBoundingClientRect();
+    if(anchor&&above&&r.top>155&&menu.offsetHeight>r.top-12&&r.top>innerHeight-r.bottom)
+        menu.style.maxHeight=(r.top-12)+'px';
     let xx=x??r.left,yy=y??(above?r.top-menu.offsetHeight-4:r.bottom+3);
     if(anchor && above && yy<0 && innerHeight-r.bottom>r.top)yy=r.bottom+4;
-    menu.style.left=clamp(xx,3,innerWidth-menu.offsetWidth-3)+'px';
-    menu.style.top=clamp(yy,3,innerHeight-menu.offsetHeight-3)+'px';
+    clampToScreen(menu,xx,yy);
     menu.onclick=attempt(e=>{const b=e.target.closest('[data-item]'); if(!b)return;
         menuHide();return callback(b.dataset.item);
     });
 }
 document.addEventListener('pointerdown',e=>{
     const menu=$('#menu');
-    if(menu&&!menu.hidden&&!menu.contains(e.target)&&!menu.anchor?.contains(e.target))menuHide();
+    if(menu&&!menu.hidden&&!menu.contains(e.target)&&!menu.anchor?.contains(e.target)){
+        menuHide();
+        if(e.pointerType==='touch'&&e.target.matches('.scene')){
+            e.preventDefault();e.stopImmediatePropagation();
+        }
+    }
 },true);
 document.addEventListener('keydown',e=>{
     const m=$('#menu'); if(!m||m.hidden)return;

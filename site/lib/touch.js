@@ -1,0 +1,120 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// Touchscreens don't expose native title tooltips. One gesture can also
+// generate both a long press and a contextmenu event on Android.
+import {$,clampToScreen,menuHide} from './ui.js';
+
+let blockUntil=0;
+export function heldPress(){
+    // Block only the compatibility click belonging to this gesture. A new
+    // pointerdown (including the next tap on a menu item) clears this guard.
+    blockUntil=performance.now()+1000;
+}
+export function bindControls(openTools){
+    let active=null,lastTouch=null,fade,tipAnchor;
+    const tip=document.createElement('div');
+    tip.id='touch-tooltip';tip.hidden=true;tip.setAttribute('role','tooltip');
+    document.body.append(tip);
+    const hide=()=>{
+        clearTimeout(fade);tip.hidden=true;
+        if(tipAnchor?.getAttribute('aria-describedby')===tip.id)tipAnchor.removeAttribute('aria-describedby');
+        tipAnchor=null;
+    };
+    function show(button){
+        hide();
+        if(!button.isConnected||!$('#menu').hidden)return;
+        const label=(button.title||button.getAttribute('aria-label')||'')
+            .replace(/ · Right-click or hold for more tools$/,'')
+            .replace(/\s*\((?:Ctrl\+|Shift\+|Alt\+|F\d+|Esc|Home|End|Del|Insert|[A-Z]|[←→↑↓])[^)]*\)$/,'');
+        if(!label)return;
+        tip.textContent=label;tipAnchor=button;button.setAttribute('aria-describedby',tip.id);
+        if(button.classList.contains('sub')){
+            const help=document.createElement('small');help.textContent='Hold for more tools';tip.append(help);
+        }
+        const r=button.getBoundingClientRect();
+        tip.hidden=false;tip.style.left='0';tip.style.top='0';
+        const x=r.left+(r.width-tip.offsetWidth)/2;
+        const above=r.top-tip.offsetHeight-15;
+        clampToScreen(tip,x,above>6?above:r.bottom+21,6);
+    }
+    function choose(g){
+        if(!g||g.moved||g.held||!g.button.isConnected)return;
+        g.held=true;heldPress();clearTimeout(g.hint);
+        if(g.group){
+            hide();
+            // Showing an already open group must never toggle it off.
+            const menu=$('#menu');
+            if(menu.hidden||menu.anchor!==g.button)openTools(g.button);
+        }else if(g.touch)show(g.button);
+    }
+    function clear(g){
+        if(!g)return;
+        clearTimeout(g.timer);clearTimeout(g.hint);
+    }
+    function finish(e,cancel=false){
+        const g=active;
+        if(!g||g.id!==e.pointerId)return;
+        active=null;clear(g);
+        if(g.held)heldPress();
+        if(!g.touch)return;
+        g.ended=performance.now();lastTouch=g;
+        if(g.moved||cancel&&!g.held){hide();return;}
+        if(!g.held)show(g.button);
+        if(!tip.hidden)fade=setTimeout(hide,g.held?2200:1550);
+    }
+    document.addEventListener('pointerdown',e=>{
+        blockUntil=0;hide();
+        if(active){clear(active);active=null}
+        if(!e.isPrimary||e.button!==0)return;
+        const b=e.target.closest('button[title],button[aria-label]');
+        if(!b||b.closest('#menu')||b.matches('.handle'))return;
+        const touch=e.pointerType==='touch'||e.pointerType==='pen',group=b.classList.contains('sub');
+        if(!touch&&!group)return;
+        const g=active={button:b,group,touch,id:e.pointerId,x:e.clientX,y:e.clientY,held:false,moved:false};
+        if(touch){
+            lastTouch=g;
+            if(!b.closest('#menubar'))g.hint=setTimeout(()=>show(b),100);
+        }
+        g.timer=setTimeout(()=>choose(g),460);
+    },true);
+    document.addEventListener('pointermove',e=>{
+        const g=active;if(!g||g.id!==e.pointerId||g.held||g.moved)return;
+        if(Math.hypot(e.clientX-g.x,e.clientY-g.y)>10){
+            g.moved=true;clear(g);hide();
+        }
+    },true);
+    document.addEventListener('pointerup',e=>finish(e),true);
+    document.addEventListener('pointercancel',e=>finish(e,true),true);
+    document.addEventListener('click',e=>{
+        if(performance.now()<blockUntil&&e.detail!==0){
+            e.preventDefault();e.stopImmediatePropagation();return;
+        }
+        const m=$('#menu'),b=e.target.closest('button.sub');
+        if(b&&!m.hidden&&m.anchor===b){menuHide();e.preventDefault();e.stopImmediatePropagation()}
+    },true);
+    document.addEventListener('contextmenu',e=>{
+        const b=e.target.closest('button[title],button[aria-label]');
+        if(!b)return;
+        const g=active?.button===b?active:
+            lastTouch?.button===b&&performance.now()-lastTouch.ended<950?lastTouch:null;
+        if(e.pointerType==='touch'||g?.touch){
+            e.preventDefault();
+            if(g){clear(g);choose(g)}
+            return;
+        }
+        if(b.classList.contains('sub')){
+            e.preventDefault();hide();
+            if(g)choose(g);
+            else openTools(b);
+        }
+    },true);
+    window.addEventListener('keydown',hide,true);
+    window.addEventListener('blur',()=>{clear(active);active=null;hide()});
+    window.addEventListener('resize',()=>{
+        hide();
+        const m=$('#menu');
+        if(!m.hidden)clampToScreen(m,m.offsetLeft,m.offsetTop);
+    });
+    document.addEventListener('scroll',e=>{
+        if(tipAnchor&&e.target.contains?.(tipAnchor))hide();
+    },true);
+}

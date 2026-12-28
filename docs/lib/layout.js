@@ -11,7 +11,7 @@ export const toolIcon=type=>desktop[type]?type:({
 export const keyboardHint={Line:'L',Angle:'A',Pencil:'P',CrossMark:'M',Label:'T',Track:'R',Arrow:'W',ChronoMulti:'C'};
 export const barTool=(type,index,sub=false)=>btn('tool:'+type,title(type)+(keyboardHint[type]?' ('+keyboardHint[type]+')':'')+
     (sub?' · Right-click or hold for more tools':''),toolIcon(type),'','tool'+(sub?' sub':''),
-    `data-group="${index}" aria-pressed="false"`);
+    `data-group="${index}" aria-pressed="false" ${sub?'aria-haspopup="menu" aria-controls="menu" aria-expanded="false"':''}`);
 export function shellToolbar(){
     return [
         btn('explorer','Show or hide file explorer','explorer'),

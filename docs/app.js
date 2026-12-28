@@ -11,6 +11,7 @@ import {paint,viewport} from './lib/render.js';
 import {updateSide,explorerView} from './lib/panel.js';
 import {runAction,properties,calibrate} from './lib/commands.js';
 import {loadFile} from './lib/io.js';
+import {bindControls} from './lib/touch.js';
 
 class Workbench {
     constructor(){
@@ -218,19 +219,12 @@ class Workbench {
     }
     wire(){
         $('#alpha').oninput=e=>{this.alpha=e.target.value/100;this.decks[1].root.style.opacity=this.alpha};
-        let hold,ignore;
-        document.addEventListener('pointerdown',e=>{
-            const b=e.target.closest('button.sub');if(!b||e.button!==0)return;
-            ignore=null;hold=setTimeout(()=>{ignore=b;subtools(this.active,b)},450);
-        });
-        for(const e of ['pointerup','pointercancel','contextmenu'])document.addEventListener(e,()=>clearTimeout(hold));
-        document.addEventListener('contextmenu',e=>{
-            const b=e.target.closest('button.sub');
-            if(b){e.preventDefault();subtools(this.active,b);}
+        bindControls(b=>{
+            const d=this.decks.find(deck=>deck.root.contains(b));
+            if(d?.ready&&!this.job){this.activate(d);subtools(d,b)}
         });
         document.addEventListener('click',attempt(e=>{
             const b=e.target.closest('button[data-cmd]');if(!b||b.disabled)return;
-            if(b===ignore){ignore=null;return;}
             return this.action(b.dataset.cmd,this.active,b);
         }));
         for(const input of $$('input[type=file]'))input.onchange=attempt(e=>{

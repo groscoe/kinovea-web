@@ -271,3 +271,38 @@ body.compact #menubar,body.compact #statusbar{display:none}
 #sidepanel:has(.panel-scroll) .sidebar-content{min-height:0}
 .dialog-scroll{overflow:auto}
 
+
+/* Keep the gesture target stable even when a tool uses a native PNG icon. */
+button :is(img,svg,span,kbd,i){pointer-events:none}
+button,.scene,#menu{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+button:not(.handle){touch-action:manipulation}
+#touch-tooltip{position:fixed;z-index:96;max-width:min(290px,calc(100vw - 16px));padding:7px 12px;color:#fff;background:#112735f5;box-shadow:0 2px 9px #08141e36;border-radius:6px;font:600 13px/1.4 system-ui,sans-serif;text-align:center;pointer-events:none;overflow-wrap:anywhere}
+#touch-tooltip small{display:block;color:#d6e7ee;font-size:11.5px;font-weight:400}
+body:has(dialog[open],#menu:not([hidden])) #touch-tooltip{display:none}
+@media (pointer:coarse){
+  #menu{min-width:min(228px,calc(100vw - 10px));overscroll-behavior:contain;scrollbar-width:thin}
+  #menu button{min-height:43px;padding-inline:9px;font-size:14px}
+  #menu kbd{display:none}
+  #menu button i{width:23px}
+  #menu .native,#menu .icon{width:18px;height:18px}
+  .drawbar button{width:39px;min-width:39px;height:38px}
+  .drawbar .sub::before{border-left-width:7px;border-bottom-width:7px}
+  .drawbar{min-height:45px;padding-inline:4px}
+  .drawbar .native{width:21px;height:21px}
+  .drawbar,#mainbar,.joint-actions,.transport{overscroll-behavior-x:contain}
+  #mainbar button{min-width:38px;height:36px}
+  #mainbar{height:43px}
+  #menubar{height:36px}
+  #menubar button{min-height:33px}
+  .transport button{min-width:36px;min-height:36px}
+  .transport{height:46px}
+  #shell{min-height:0}
+  #statusbar{padding-bottom:env(safe-area-inset-bottom,0);height:calc(22px + env(safe-area-inset-bottom,0px))}
+  #header{padding-top:env(safe-area-inset-top,0)}
+  @media (max-height:580px){
+    #mainbar{height:36px}
+    .drawbar{min-height:36px}
+    .drawbar button,.transport button,#mainbar button{height:30px;min-height:30px}
+    .transport{height:35px}
+  }
+}

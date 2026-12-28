@@ -4,6 +4,7 @@ import {standard} from './catalog.js';
 import {make,angleTools,keeps,multis,newPoints,dragPoints,editPoint,moveShape,positions,addKey,
         defaultShow,addSample,updateCal,isModel,lines,quads} from './model.js';
 import {hitTest} from './render.js';
+import {heldPress} from './touch.js';
 import {attempt,toast,report,dialog,esc,field} from './ui.js';
 
 const screen=(d,e)=>{const r=d.canvas.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]};
@@ -59,19 +60,28 @@ async function finish(d,drag){
 export function bindDrawing(d){
     const el=d.canvas;
     const contacts=new Map();
-    let initial,press;
+    let initial,press,lastHold=-Infinity,touch=null;
     function find(e){
         const q=screen(d,e);
         return hitTest(d.hits,...q,e.pointerType==='touch'?17:9,d.selected);
     }
-    el.oncontextmenu=e=>{
-        e.preventDefault();
-        if(!d.ready||d.busy)return;
+    function openContext(e,fromTouch=false){
+        if(!d.ready||!d.view||d.busy)return;
+        if(fromTouch){
+            if(performance.now()-lastHold<900||contacts.size>1||d.drag?.moved)return;
+            heldPress();lastHold=performance.now();
+        }
         d.app.activate(d);d.app.pauseGroup(d);clearTimeout(press);
         if(d.many){completeMany(d);return;}
+        d.clearDraft();d.paint();
         const hit=find(e);
         d.select(hit?.id??null);
         d.app.context(d,e,hit,pointAt(d,e));
+    }
+    el.oncontextmenu=e=>{
+        e.preventDefault();
+        const fromTouch=e.pointerType==='touch'||(touch&&performance.now()-touch.time<1400);
+        openContext(fromTouch&&touch?touch.event:e,!!fromTouch);
     };
     el.onpointerdown=e=>{
         if(!d.ready||d.busy||!d.view||e.button===2||e.ctrlKey&&e.button===0&&/Mac/.test(navigator.platform))return;
@@ -84,10 +94,11 @@ export function bindDrawing(d){
             clearTimeout(press);d.clearDraft();
             initial={dist:E.Distance(...[...contacts.values()].slice(0,2).flat()),zoom:d.zoom};return;
         }
-        if(e.pointerType==='touch')press=setTimeout(()=>{
-            d.clearDraft();d.paint();
-            const hit=find(e);d.select(hit?.id??null);d.app.context(d,e,hit,v);
-        },620);
+        touch=e.pointerType==='touch'?{event:e,time:performance.now()}:null;
+        if(touch){
+            lastHold=-Infinity;
+            press=setTimeout(()=>openContext(e,true),500);
+        }
         const state={id:e.pointerId,q,start:v,pan:[...d.pan],moved:false};
         const type=d.tool;
         if(e.button===1||e.altKey||unclipped.some((n,i)=>n!==v[i])){
@@ -135,7 +146,7 @@ export function bindDrawing(d){
         }
         if(e.pointerId!==drag.id)return;
         if(!drag.moved){
-            if(E.Distance(...q,...drag.q)<2)return;
+            if(E.Distance(...q,...drag.q)<(e.pointerType==='touch'?5:2))return;
             clearTimeout(press);drag.moved=true;if(drag.kind==='edit')d.checkpoint();
         }
         if(drag.kind==='pan'){
