@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f7f9fa">
+<meta name="description" content="An independent browser port of the Kinovea motion analysis workflow. Open local video, analyze movement, compare clips and export annotations on your device.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' blob:; worker-src 'self' blob:; base-uri 'none'; object-src 'none'; form-action 'none'">
+<title>Kinovea Web</title>
+<link rel="icon" href="./assets/kinovea.ico">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<div id="shell">
+<header id="header">
+  <nav id="menubar" aria-label="Main menu"></nav>
+  <div id="mainbar" role="toolbar" aria-label="Main toolbar"></div>
+</header>
+<main id="workspace">
+  <aside id="explorer" aria-label="File explorer" hidden></aside>
+  <section id="screens" aria-label="Playback screens"></section>
+</main>
+<div id="joint" hidden></div>
+<footer id="statusbar"><span id="status">Starting the Kinovea measurement engine…</span><span id="privacy">Local processing</span></footer>
+</div>
+<div id="startup" role="status"><img src="./assets/kinovea.ico" alt=""><strong>Kinovea Web</strong><span>Starting WebAssembly…</span></div>
+<div id="menu" role="menu" hidden></div>
+<div id="toast" role="status" aria-live="polite" hidden></div>
+<div id="progress" hidden><span></span><progress max="1" value="0"></progress><button>Stop</button></div>
+<input type="file" id="open-file" accept="video/*,image/*,.m4v,.mov,.mkv,.avi,.kva,.json,.xml,.srt,.csv" multiple hidden>
+<input type="file" id="open-folder" webkitdirectory multiple hidden>
+<input type="file" id="open-data" accept=".kva,.xml,.json,.srt,.csv,.trc" hidden>
+<script type="module" src="./app.js"></script>
+</body></html>

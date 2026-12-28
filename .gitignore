@@ -1,0 +1,9 @@
+/docs/
+/build/
+/node_modules/
+**/bin/
+**/obj/
+**/.DS_Store
+*.user
+__pycache__/
+test-results/

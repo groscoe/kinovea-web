@@ -1,0 +1,180 @@
+// SPDX-License-Identifier: GPL-2.0-only
+import {E,clamp,at,copy,near} from './core.js';
+import {standard} from './catalog.js';
+import {make,angleTools,keeps,multis,newPoints,dragPoints,editPoint,moveShape,positions,addKey,
+        defaultShow,addSample,updateCal,isModel,lines,quads} from './model.js';
+import {hitTest} from './render.js';
+import {attempt,toast,report,dialog,esc,field} from './ui.js';
+
+const screen=(d,e)=>{const r=d.canvas.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]};
+const imagePoint=(d,q)=>q.map((x,i)=>clamp(x,0,i?d.media.h:d.media.w));
+export const pointAt=(d,e)=>imagePoint(d,d.view.source(...screen(d,e)));
+export function commitShape(d,s){
+    d.pause();d.remember();
+    if((standard[s.type]?.attached??true)&&!['Track','Magnifier','NumberSequence','Cadence','Origin'].includes(s.type))
+        addKey(d.doc,s.t);
+    if(s.type==='Track')addSample(s,d.t,s.p);
+    d.doc.shapes.push(s);d.selected=s.id;
+    d.clearDraft();
+    if(!keeps(s.type))d.setTool('pointer');
+    d.refresh();
+    if(s.type==='Track')d.app.panel('tracks',true);
+    if(s.type==='ChronoMulti'||s.type==='Counter'||s.type==='Cadence')
+        toast(s.type==='Cadence'?'Press F7 at each beat.':'Press F5 to '+(s.type==='Counter'?'count an event.':'start or stop. F6 records a split.'));
+}
+function makeDraft(d,type,p){
+    const s=make(type,p,d.t,d.doc,{show:defaultShow(type)});
+    if(d.color)s.color=d.color;
+    if(type==='Label'&&!d.color)s.color='#ffffff';
+    if(type==='NumberSequence')s.text=String(1+d.doc.shapes.filter(v=>v.type==='NumberSequence').length);
+    if(type==='Sticker')s.text='🎯';
+    if(type==='Track'&&!d.color)s.color='#e93484';
+    if(type==='Magnifier')s.scope='all';
+    return s;
+}
+export function completeMany(d){
+    const s=d.draft;
+    if(!d.many||!s)return;
+    const p=[...d.many];
+    if(p.length>=4&&E.Distance(...p.slice(-4))<.5)p.splice(-2);
+    if(p.length<(s.type==='Polygon'?6:4)){d.clearDraft();d.paint();return;}
+    s.p=p;commitShape(d,s);
+}
+async function finish(d,drag){
+    const s=d.draft;if(!s)return;
+    d.draft=null;d.paint();
+    if(s.type==='Label'||s.type==='Sticker'){
+        const data=await dialog(s.type==='Label'?'Text':'Sticker',
+            s.type==='Label'?'<label>Text<textarea name="text" rows="4" placeholder="Enter a comment" autofocus required maxlength="1024"></textarea></label>':
+            field('text','Symbol','🎯','text','required maxlength="12" autofocus'),{ok:'Insert'});
+        if(!data?.text.trim())return;s.text=data.text.trim();
+    }
+    if(s.type==='Pencil'&&s.p.length<4)return;
+    if(s.type==='Calibration'){
+        s.type='Line';s.name='Calibration line';
+        return d.app.calibrate(d,s,true);
+    }
+    commitShape(d,s);
+}
+export function bindDrawing(d){
+    const el=d.canvas;
+    const contacts=new Map();
+    let initial,press;
+    function find(e){
+        const q=screen(d,e);
+        return hitTest(d.hits,...q,e.pointerType==='touch'?17:9,d.selected);
+    }
+    el.oncontextmenu=e=>{
+        e.preventDefault();
+        if(!d.ready||d.busy)return;
+        d.app.activate(d);d.app.pauseGroup(d);clearTimeout(press);
+        if(d.many){completeMany(d);return;}
+        const hit=find(e);
+        d.select(hit?.id??null);
+        d.app.context(d,e,hit,pointAt(d,e));
+    };
+    el.onpointerdown=e=>{
+        if(!d.ready||d.busy||!d.view||e.button===2||e.ctrlKey&&e.button===0&&/Mac/.test(navigator.platform))return;
+        e.preventDefault();d.app.activate(d);
+        d.stage.focus({preventScroll:true});d.app.pauseGroup(d);
+        const q=screen(d,e),unclipped=d.view.source(...q),v=imagePoint(d,unclipped);
+        contacts.set(e.pointerId,q);
+        el.setPointerCapture(e.pointerId);
+        if(contacts.size>1){
+            clearTimeout(press);d.clearDraft();
+            initial={dist:E.Distance(...[...contacts.values()].slice(0,2).flat()),zoom:d.zoom};return;
+        }
+        if(e.pointerType==='touch')press=setTimeout(()=>{
+            d.clearDraft();d.paint();
+            const hit=find(e);d.select(hit?.id??null);d.app.context(d,e,hit,v);
+        },620);
+        const state={id:e.pointerId,q,start:v,pan:[...d.pan],moved:false};
+        const type=d.tool;
+        if(e.button===1||e.altKey||unclipped.some((n,i)=>n!==v[i])){
+            d.drag={...state,kind:'pan'};return;
+        }
+        if(multis.includes(type)){
+            if(!d.many){d.many=[...v];d.draft=makeDraft(d,type,[...v,...v]);}
+            else if(E.Distance(...d.many.slice(-2),...v)>1/d.view.scale)d.many.push(...v);
+            d.draft.p=[...d.many,...v];d.paint();return;
+        }
+        if(type==='Origin'){
+            if(d.doc.cal.kind==='plane'){toast('The plane uses its bottom-left corner as origin.');return;}
+            d.remember();d.doc.cal.origin=v;d.doc.coordinates=true;d.setTool('pointer');d.refresh();return;
+        }
+        const hit=find(e);
+        const shape=d.doc.shapes.find(s=>s.id===hit?.id);
+        const active=type==='pointer'||(hit&&shape?.id===d.selected&&shape?.type===type&&hit.part==='point');
+        if(active){
+            d.select(hit?.id??null);
+            if(!shape){d.drag={...state,kind:'pan'};return;}
+            if(shape.locked){toast('Drawing locked. Right-click to unlock.');return;}
+            d.drag={...state,kind:'edit',hit,shape,p:[...positions(shape,d.t)],offset:[...shape.offset]};
+            d.currentHandle=hit.index;return;
+        }
+        const p=newPoints(type,v,50/d.view.scale);
+        d.draft=makeDraft(d,type,p);d.drag={...state,kind:'create',p};
+        d.paint();
+    };
+    el.onpointermove=e=>{
+        if(!d.ready||!d.view||d.busy)return;
+        const q=screen(d,e),v=pointAt(d,e);
+        if(contacts.has(e.pointerId))contacts.set(e.pointerId,q);
+        if(contacts.size>=2&&initial){
+            const dist=E.Distance(...[...contacts.values()].slice(0,2).flat());
+            if(initial.dist>1)d.zoomBy((initial.zoom*dist/initial.dist)/d.zoom,e);
+            return;
+        }
+        const drag=d.drag;
+        if(d.many){d.draft.p=[...d.many,...v];d.paint();return;}
+        if(!drag){
+            const hit=find(e);
+            el.style.cursor=d.tool!=='pointer'?'crosshair':hit?.part==='point'||hit?.part==='rim'?'crosshair':hit?'move':'grab';
+            if(d.hover!==hit?.id){d.hover=hit?.id;d.paint()}
+            return;
+        }
+        if(e.pointerId!==drag.id)return;
+        if(!drag.moved){
+            if(E.Distance(...q,...drag.q)<2)return;
+            clearTimeout(press);drag.moved=true;if(drag.kind==='edit')d.checkpoint();
+        }
+        if(drag.kind==='pan'){
+            d.pan=drag.pan.map((x,i)=>x+q[i]-drag.q[i]);d.paint();return;
+        }
+        if(drag.kind==='edit'){
+            const {p,shape:s,hit}=drag;
+            const delta=v.map((val,i)=>val-drag.start[i]);
+            if(hit.part==='label')s.offset=drag.offset.map((v,i)=>v+(q[i]-drag.q[i])/d.view.scale);
+            else if(hit.part==='body'||(hit.part==='point'&&p.length===2))moveShape(s,d.t,p.map((x,i)=>x+delta[i%2]));
+            else if(hit.part==='point'&&s.type==='Pencil')moveShape(s,d.t,p.map((x,i)=>x+delta[i%2]));
+            else moveShape(s,d.t,editPoint(s,p,hit.index,v,e.shiftKey));
+            updateCal(d.doc,s);
+        }else if(d.draft){
+            const {start,p}=drag,s=d.draft,kind=s.type;
+            const end=e.shiftKey?Array.from(E.Snap(...start,...v,15)):v;
+            if(kind==='Pencil'){
+                if(E.Distance(...s.p.slice(-2),...v)*d.view.scale>1.6)s.p.push(...v);
+            } else if(isModel(kind)||p.length===2){
+                const delta=v.map((x,i)=>x-start[i]);s.p=p.map((x,i)=>x+delta[i%2]);
+            }else s.p=dragPoints(kind,start,end);
+        }
+        d.paint();d.app.updatePanel(true);
+    };
+    el.onpointerup=e=>{
+        contacts.delete(e.pointerId);clearTimeout(press);
+        const drag=d.drag;
+        if(!drag||e.pointerId!==drag.id)return;
+        d.drag=null;
+        if(drag.kind==='create')finish(d,drag).catch(report);
+        else if(drag.kind==='edit'&&drag.moved)d.refresh();
+        else d.paint();
+    };
+    el.onpointercancel=e=>{contacts.delete(e.pointerId);clearTimeout(press);d.clearDraft();d.paint()};
+    el.onpointerleave=()=>{if(d.hover!=null&&!d.drag){d.hover=null;d.paint()}};
+    el.ondblclick=e=>{
+        if(!d.ready)return;
+        if(d.many){e.preventDefault();completeMany(d);return;}
+        const hit=find(e);
+        if(hit){e.preventDefault();d.select(hit.id);d.app.properties(d).catch(report);}
+    };
+}

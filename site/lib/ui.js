@@ -1,0 +1,96 @@
+// SPDX-License-Identifier: GPL-2.0-only
+import {desktop} from './catalog.js';
+import {symbols} from './icons.js';
+import {clamp} from './core.js';
+export const $=(q,r=document)=>r.querySelector(q);
+export const $$=(q,r=document)=>Array.from(r.querySelectorAll(q));
+export const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+export function icon(name,cls='') {
+    if(desktop[name])return `<img class="native ${cls}" src="./assets/desktop/${desktop[name]}" alt="" draggable="false">`;
+    return `<svg class="icon ${cls}" aria-hidden="true" viewBox="0 0 24 24" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke="currentColor">${symbols[name]||symbols['circle']}</svg>`;
+}
+export function btn(action,title,symbol,label='',cls='',attrs=''){
+    return `<button type="button" data-cmd="${esc(action)}" title="${esc(title)}" aria-label="${esc(title)}" class="${cls}" ${attrs}>${symbol?icon(symbol):''}${label?`<span>${esc(label)}</span>`:''}</button>`;
+}
+export function options(items,value){
+    return items.map(item=>{
+        const [v,label]=Array.isArray(item)?item:[item,item];
+        return `<option value="${esc(v)}" ${String(value)===String(v)?'selected':''}>${esc(label)}</option>`;
+    }).join('');
+}
+let timer;
+export function toast(message,delay=3600){
+    clearTimeout(timer);const t=$('#toast'); t.textContent=message;t.hidden=false;
+    timer=setTimeout(()=>{t.hidden=true},delay);
+}
+export function report(e) {console.error(e);toast(e.message||String(e),6500);}
+export const attempt=f=>(...args)=>Promise.resolve().then(()=>f(...args)).catch(report);
+export function menuHide(){
+    const m=$('#menu');
+    m.hidden=true; m.replaceChildren();m.onclick=null;
+    for(const b of $$('button[aria-expanded="true"]'))b.setAttribute('aria-expanded','false');
+}
+export function menu(anchor,items,callback,{x,y,above=false}={}){
+    const menu=$('#menu'); const old=menu.anchor;
+    if(!menu.hidden&&anchor&&anchor===old){menuHide();return;}
+    menuHide();
+    menu.anchor=anchor;
+    menu.innerHTML=items.filter(Boolean).map(i=>{
+        if(i==='-')return '<hr>';
+        if(typeof i==='string')return '<h4>'+esc(i)+'</h4>';
+        const [key,title,glyph,shortcut,disabled,selected]=i;
+        return `<button type="button" role="menuitem" data-item="${esc(key)}" ${disabled?'disabled':''} class="${selected?'marked':''}"><i>${selected?icon('check'):glyph?icon(glyph):''}</i><span>${esc(title)}</span><kbd>${esc(shortcut)}</kbd></button>`;
+    }).join('');
+    menu.hidden=false; menu.style.left='0px';menu.style.top='0px';
+    anchor?.setAttribute('aria-expanded','true');
+    const r=anchor?.getBoundingClientRect();
+    let xx=x??r.left,yy=y??(above?r.top-menu.offsetHeight-4:r.bottom+3);
+    if(anchor && above && yy<0 && innerHeight-r.bottom>r.top)yy=r.bottom+4;
+    menu.style.left=clamp(xx,3,innerWidth-menu.offsetWidth-3)+'px';
+    menu.style.top=clamp(yy,3,innerHeight-menu.offsetHeight-3)+'px';
+    menu.onclick=attempt(e=>{const b=e.target.closest('[data-item]'); if(!b)return;
+        menuHide();return callback(b.dataset.item);
+    });
+}
+document.addEventListener('pointerdown',e=>{
+    const menu=$('#menu');
+    if(menu&&!menu.hidden&&!menu.contains(e.target)&&!menu.anchor?.contains(e.target))menuHide();
+},true);
+document.addEventListener('keydown',e=>{
+    const m=$('#menu'); if(!m||m.hidden)return;
+    if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();menuHide();return;}
+    const buttons=$$('button:not(:disabled)',m);
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+        e.preventDefault();e.stopImmediatePropagation();
+        const i=buttons.indexOf(document.activeElement);
+        buttons[(i+(e.key==='ArrowUp'?-1:1)+buttons.length)%buttons.length]?.focus();
+    }
+},true);
+
+export function dialog(title,content,{ok='OK',cancel='Cancel',wide=false,onOpen,validate}={}){
+    menuHide();
+    const d=document.createElement('dialog');
+    d.className=wide?'wide':'';
+    d.innerHTML=`<form method="dialog"><header><h2>${esc(title)}</h2><button type="button" aria-label="Close dialog" class="close">${icon('x')}</button></header><section>${content}</section><p class="dialog-error" role="alert" hidden></p><footer>${cancel?`<button type="button" class="cancel">${esc(cancel)}</button>`:''}<button class="primary" type="submit">${esc(ok)}</button></footer></form>`;
+    document.body.append(d);
+    let result=null;
+    const form=$('form',d);
+    $('.close',d).onclick=()=>d.close();
+    if(cancel) $('.cancel',d).onclick=()=>d.close();
+    form.onsubmit=e=>{
+        e.preventDefault();
+        const data=Object.fromEntries(new FormData(form));
+        const error=validate?.(data,d);
+        if(error){const msg=$('.dialog-error',d);msg.hidden=false;msg.textContent=error;return;}
+        result=data;d.close();
+    };
+    return new Promise(resolve=>{
+        d.onclose=()=>{d.remove();resolve(result)};
+        d.showModal();onOpen?.(d);
+        const a=$('[autofocus]',d); if(a){a.focus(); a.select?.()}
+    });
+}
+export const ask=(title,message,ok='OK')=>dialog(title,`<p>${esc(message)}</p>`,{ok});
+export const field=(name,label,value,type='text',props='')=>`<label class="field"><span>${esc(label)}</span><input type="${type}" name="${esc(name)}" value="${esc(value)}" ${props}></label>`;
+export const choice=(name,label,items,value)=>`<label class="field"><span>${esc(label)}</span><select name="${esc(name)}">${options(items,value)}</select></label>`;
+export const checkbox=(name,label,checked)=>`<label class="check"><input type="checkbox" name="${esc(name)}" ${checked?'checked':''}> ${esc(label)}</label>`;

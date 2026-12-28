@@ -1,0 +1,31 @@
+{
+  "mainAssemblyName": "KinoveaWeb",
+  "resources": {
+    "hash": "sha256-5ElTeph2YsHmsm4sCn3JZn/MSNzIpw/s/gxoT6BNVsc=",
+    "jsModuleNative": {
+      "dotnet.native.8.0.25.flf9tb12to.js": "sha256-EYTnqEV0uvtY3ZN+UH6tsywRBqKKfBDgHc84SNxvbKI="
+    },
+    "jsModuleRuntime": {
+      "dotnet.runtime.8.0.25.0csb7tlsmh.js": "sha256-sRdYoaUiZmrqOtPGSBpgxZxxSQsILEw5kzx7dL4zlfw="
+    },
+    "wasmNative": {
+      "dotnet.native.wasm": "sha256-Deey28IO/A4BeTeSAS0aaA7YlYcehTV+HqsuhNACxI0="
+    },
+    "assembly": {
+      "KinoveaWeb.wasm": "sha256-fr1PQSPiin11i4SWGv4Zz6d7uEgL/HOXVRMw+HcVa1Y=",
+      "System.Collections.wasm": "sha256-XXL/S3BeoI0dpLhhpTWfN9kMs+idV2ddanlMuf9FUoI=",
+      "System.ComponentModel.Primitives.wasm": "sha256-tfty6W8gsANDFLJG9RoeGzhZT/ZdFYiMyTzfxeduiVk=",
+      "System.ComponentModel.TypeConverter.wasm": "sha256-+OsT2WqJ2Trahs2/vqLaOQ+oPo/8qmmbEvzf4MXszh0=",
+      "System.Drawing.Primitives.wasm": "sha256-m0wvRpjaZZzDwKljINjkz2Bs8G8ds+MgrihUNcUGFA0=",
+      "System.Drawing.wasm": "sha256-KrE6DXD+470vpgfW+/zT0SU9zwTHlDt5sjTGyZ601Zs=",
+      "System.ObjectModel.wasm": "sha256-MXtSimQNgzSn4G/f6oPmzfWdG7eeG/ICWXptF1Em7pI=",
+      "System.Private.CoreLib.wasm": "sha256-K0fl550JBW3y8bo4cETWs4/mlTjkMp+aTQIGMrZg5oA=",
+      "System.Runtime.InteropServices.JavaScript.wasm": "sha256-xdyvD9XcogfLCCLr4Orf9QYIj1M/jMjEDLdldYQOFQo=",
+      "System.Runtime.wasm": "sha256-QRzwM6xj/e6UAjkvVBSKK2GNI54cbuZfPy3vQ8LvqqU="
+    }
+  },
+  "cacheBootResources": true,
+  "debugLevel": 0,
+  "linkerEnabled": true,
+  "globalizationMode": "invariant"
+}

@@ -1,0 +1,62 @@
+# Kinovea Web
+
+[Open the workbench](https://groscoe.github.io/kinovea-web/) · [Original Kinovea](https://github.com/Kinovea/Kinovea/tree/f905b9fcdb0f7b64b7ba25dcd65fc19b2c683ddd) · [Desktop manual](https://www.kinovea.org/help/en/)
+
+An independent, browser-based port of the Kinovea motion analysis workflow. The player, drawing controls and file handling run in the browser. The analysis engine uses C# compiled ahead of time to WebAssembly. GitHub Pages serves static files. Source videos, camera frames and annotations stay on the device. No account or upload is needed.
+
+![Playback screen with a tracked knee angle, key images and working zone](preview.png)
+
+## Start with a familiar task
+
+1. Try the included synthetic cycling video or drop your own clip on the screen. To resume a session, drop the clip and its KVA file together.
+2. Play with **Space**, step with the arrow keys or wheel, set the working zone with **I** and **O**, and use **Home** and **End** to jump to its limits.
+3. Add key images with **Insert** or **K**. Write comments in the side panel. Right-click a tool with a triangle for its variants.
+4. Draw a line across a known distance and right-click it to **Calibrate measure**. For a planar scene, position and calibrate the four corners of the perspective grid. Only measure in the calibrated plane.
+5. Use **A** to position an angle. Drag the handles, then right-click the drawing to configure it or track it. For a single moving feature, right-click the video and choose **Track path**. Check the result frame by frame and correct any drift. Under **Tools**, inspect linear or angular kinematics and export the data.
+6. For a comparison, use **View → Two playback screens**. Align two events, synchronize, step together, and try the overlay with **F9**.
+7. Save annotations with **Ctrl+S** or **⌘S**. Keep the original clip. A KVA file contains the analysis, and **Save web project** stores both screens and their relationship. Reopen a project with its original media. Use **Help → Keyboard shortcuts** for the full list.
+
+## Compatibility
+
+Use a current desktop browser. An **Indexed** badge means the player mapped the MP4 sample table and can decode by presentation timestamp with WebCodecs. H.264 MP4 is the best starting point. Fallback browser seeking is approximate. Check **Video → Configure video timing** for the recording rate, especially for slow motion. Media format support, shortcuts, camera access and export codecs depend on the browser and operating system.
+
+This port covers playback, working zones, key images, comments, drawings and posture templates, calibration, tracking, charts, two-screen review, browser camera capture and exports. It has its own interface built around the desktop controls. It does not include the Windows video drivers, industrial camera SDKs or the full desktop codec stack. Annotated video export is silent. Keep a backup of desktop KVA files. The reader and writer support a subset of desktop XML and add a web extension for lossless web editing. Unrecognized desktop objects may have no web equivalent. Windows interoperability has not been verified with a running desktop application.
+
+## Run the published build locally
+
+The repository includes the precompiled site in `docs/`. Serve the directory over HTTP so the browser can load the WebAssembly modules.
+
+```sh
+python3 -m http.server 8708 --bind 127.0.0.1 --directory docs
+```
+
+Open [localhost](http://127.0.0.1:8708/). For static hosting, publish the contents of `docs/` including `.nojekyll` and `_framework/`. The site uses relative URLs and works under a project path. Camera access requires HTTPS or localhost.
+
+## Build and test
+
+The checked-in source includes the player, tool definitions, icons, demo, browser dependencies and C# sources. Building the engine requires the .NET 8 SDK with the WebAssembly tools workload, plus Python 3. The original build used .NET SDK 8.0.419.
+
+```sh
+dotnet workload install wasm-tools
+python3 scripts/build.py
+npm run serve
+```
+
+After a full build, `python3 scripts/build.py --skip-engine` copies UI changes using the last local engine publish. In another terminal, install the developer tools and run the browser tests with Node.js and Google Chrome.
+
+```sh
+npm install
+npm test
+```
+
+Set `CHROME_PATH` for another Chromium executable and `BASE_URL` for a deployed instance. The tests use an isolated browser profile, the generated demo, synthetic camera input and test fixtures. No user's video is required.
+
+- `engine/upstream/` contains Kinovea geometry, filtering, statistics and timeline sources. `engine/` adds the WebAssembly exports, time mapping, calibration and tracking.
+- `site/` contains the browser application. `scripts/catalog.py` optionally refreshes the tool catalog and icons when this project is inside the desktop checkout.
+- `scripts/demo.mjs` generates the cycling sample and ground-truth marker coordinates. Regeneration also requires FFmpeg.
+- `tests/fixtures/` includes the upstream KVA test files and a synthetic, variable-frame-rate video.
+
+## License
+
+[GNU GPL v2](LICENSE.md). Based on Kinovea by Joan Charmant and contributors, including original drawing definitions, graphics and test fixtures. This independent port is unaffiliated with the upstream project. See [third-party notices](licenses/) for .NET, MP4Box.js, mp4-muxer, fflate and Lucide.
+
