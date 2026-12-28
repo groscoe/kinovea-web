@@ -123,6 +123,21 @@ async function gotoFrame(d){
         await d.seek(clamp(Math.round(n),...d.range));
     }
 }
+async function playbackMode(d){
+    const m=d.media;
+    if(!d.ready||m.image)return;
+    const info=m.index?.codec?esc(m.index.codec)+' · '+m.count+' indexed frames':'Estimated frame rate. Check Configure video timing.';
+    const q=await dialog('Playback mode','<p>'+m.w+' × '+m.h+' px · '+info+'</p>'+
+        choice('mode','Video display',[['auto','Automatic'],['browser','Browser video'],['canvas',m.index?.decoder?'Decoded frames':'Canvas frames']],m.mode)+
+        '<p class="help">If the picture looks black, switch between Browser video and frames. Browser video puts the native video under your drawings and uses approximate seeking. Decoded frames use the MP4 index for precise stepping when available.</p>'+
+        '<p class="help">This setting applies to the open clip. It leaves annotations, timing and calibration intact.</p>',{ok:'Apply'});
+    if(!q)return;
+    const previous=m.mode;
+    try{
+        m.mode=q.mode;await d.seek(m.n,true,true);d.refresh();
+        if(m.mode==='browser'&&m.index?.decoder)m.index.decoder.clear();
+    }catch(e){m.mode=previous;await d.seek(m.n,true,true);d.refresh();throw e}
+}
 async function timing(d){
     const m=d.media;
     const r=await dialog('Configure video timing',
@@ -262,6 +277,7 @@ export async function runAction(a,d,cmd,el,p){
         case 'lock-shape':if(s){d.remember();s.locked=!s.locked}break;
         case 'show-measure':if(s){d.remember();s.show=!s.show}break;
         case 'goto':return gotoFrame(d);
+        case 'playback-mode':return playbackMode(d);
         case 'timing':return timing(d);
         case 'adjust':return imageSettings(d);
         case 'restore-image':d.remember();doc.view=fresh(doc.video).view;d.fit();break;

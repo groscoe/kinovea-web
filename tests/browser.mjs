@@ -27,14 +27,14 @@ const field=n=>page.locator('dialog[open] [name="'+n+'"]');
 const ok=async()=>{await q('dialog[open] footer button[type=submit]').click();await q('dialog').waitFor({state:'detached'});};
 const close=async()=>{await q('dialog[open] button.close').click();await q('dialog').waitFor({state:'detached'});};
 const text=sel=>q(sel).first().textContent();
-const frames=async(n,slot=0)=>page.waitForFunction(([slot,n])=>document.querySelectorAll('.frame-counter')[slot].textContent.split(' /')[0]===String(n),[slot,n]);
+const frames=async(n,slot=0)=>page.waitForFunction(([slot,n])=>document.querySelectorAll('.frame-counter')[slot]?.textContent.split(' /')[0]===String(n),[slot,n]);
 const download=async (fn,save)=>{
     const [file]=await Promise.all([page.waitForEvent('download',{timeout:45000}),fn()]);
     const path=join(out,save||file.suggestedFilename());await file.saveAs(path);
     const bytes=await readFile(path);assert.ok(bytes.length>0,'Empty download '+path);return {path,bytes,name:file.suggestedFilename()};
 };
 const start=async()=>{
-    await page.goto(base,{waitUntil:'domcontentloaded',timeout:45000});
+    const response=await page.goto(base,{waitUntil:'domcontentloaded',timeout:45000});assert.equal(response.status(),200);
     await page.locator('#startup').waitFor({state:'hidden',timeout:45000});
     await frames(1);await q('.scene',first).waitFor();
 };
@@ -116,12 +116,147 @@ try {
     assert.deepEqual(legacy,[[1,1,0],[0,0,0],[9,20,9]]);
     console.log('PASS all three legacy Kinovea fixtures',legacy);
 
+    await reset();
+    for(const kind of ['linear','angular','scatter']){
+        await menu('Tools',kind);
+        assert.match(await text('.graph-readout'),/ s |samples/);
+        assert.match(await text('.graph-summary'),/Maximum/);
+        assert.equal(await field('smooth').isEnabled(),true);
+        await field('smooth').check();
+        assert.doesNotMatch(await text('.graph-summary'),/NaN|Infinity/);
+        const part=await download(()=>q('.download-series').click(),kind+'.csv');
+        const lines=part.bytes.toString().trim().split(/\r?\n/);
+        assert.equal(lines.length,301);assert.match(lines[0],kind==='angular'?/Angular velocity/:/Speed/);
+        await close();
+    }
+    console.log('PASS linear, angular and scatter plots, Butterworth smoothing and CSV data');
+    const png=await download(()=>cmd('png',first),'frame.png');
+    assert.equal(png.bytes.readUInt32BE(16),1280);assert.equal(png.bytes.readUInt32BE(20),720);
+    await cmd('csv',first);
+    const events=await download(()=>ok(),'events.csv');assert.match(events.bytes.toString(),/Power stroke/);
+    const trc=await download(()=>menu('File','trc'),'angles.trc');
+    assert.match(trc.bytes.toString(),/Frame#\tTime/);assert.equal(trc.bytes.toString().trim().split(/\r?\n/).length,306);
+    const subs=await download(()=>menu('File','srt'),'sample.srt');
+    assert.match(subs.bytes.toString(),/00:00:00,000 --> 00:00:00,150/);
+    await cmd('key-images',first);
+    const zip=await download(()=>ok(),'keys.zip');await waitJob();
+    const {unzipSync}=await import('../site/vendor/fflate.js');
+    assert.equal(Object.keys(unzipSync(zip.bytes)).length,4);
+    await move(16);await key('o');await key('Home');await frames(1);
+    await cmd('movie',first);await field('size').selectOption('720');
+    const video=await download(()=>ok(),'export.mp4');await waitJob();
+    assert.match(video.name,/\.(mp4|webm)$/);
+    if(video.name.endsWith('.mp4'))assert.equal(video.bytes.subarray(4,8).toString(),'ftyp');
+    console.log('PASS image, spreadsheet, TRC, SRT, sequence and movie export',video.name,video.bytes.length);
+    await reset();
+    await cmd('two','#mainbar');await cmd('demo',second);await frames(1,1);
+    await key('g');await field('value').fill('16');await ok();await frames(16,1);
+    await cmd('sync-set','#joint');await cmd('both-next','#joint');await frames(2);await frames(17,1);
+    await key('F8');await frames(1);await frames(16,1);
+    const joined=await download(()=>cmd('both-png','#joint'),'comparison.png');
+    assert.equal(joined.bytes.readUInt32BE(16),2560);
+    await key('F9');await q('#screens.merged').waitFor();
+    const overlaid=await download(()=>cmd('both-png','#joint'),'overlay.png');
+    assert.equal(overlaid.bytes.readUInt32BE(16),1280);
+    const project=await download(()=>menu('File','project'),'dual.kinovea.json');
+    const parsed=JSON.parse(project.bytes.toString());assert.equal(parsed.screens.length,2);assert.equal(parsed.merged,true);
+    await reset();await selectFile(project.path);await q('#screens.merged').waitFor();await frames(16,1);
+    await key('F9');await cmd('both-next','#joint');await frames(2);await frames(17,1);
+    console.log('PASS two screens, synchronization, stepping, overlay, combined images and project restore');
+    await reset();
+    // Start on the center of the known knee marker. Measure the actual result 
+    // coming back out of the UI, including file serialization and decoding.
+    await page.mouse.click(547,383,{button:'right'});
+    await q('#menu [data-item=track-path]').click();
+    await field('count').fill('60');await ok();await waitJob();
+    assert.equal(await text('.track-count'),'61 positions');
+    await frames(61);
+    const tracked=await download(()=>cmd('save','#mainbar'),'tracked.kva');
+    const quality=await page.evaluate(async xml=>{
+        const {cycle}=await import('./lib/demo.js');
+        const doc=JSON.parse(new DOMParser().parseFromString(xml,'application/xml').querySelector('KinoveaWeb').textContent);
+        const points=doc.shapes.find(x=>x.type==='Track').samples;
+        const errors=points.map(({p},i)=>Math.hypot(p[0]-cycle[i%60][0],p[1]-cycle[i%60][1]));
+        return {count:points.length,mean:errors.reduce((a,v)=>a+v,0)/points.length,maximum:Math.max(...errors)};
+    },tracked.bytes.toString());
+    console.log('Wasm template matching errors (pixels)',quality);
+    assert.ok(quality.mean<1&&quality.maximum<1.7);
+    await key('Control+z');assert.equal(await text('.track-count'),'1 position');
+    await key('Control+y');assert.equal(await text('.track-count'),'61 positions');
+    await cmd('step-point','#sidepanel');await frames(62);
+    assert.equal(await text('.track-count'),'62 positions');
+    console.log('PASS automatic tracking, manual extension, undo and redo');
+    await reset();
+    const variablePath=join(root,'tests/fixtures/index-test.mp4');
+    await selectFile(variablePath);
+    await page.waitForFunction(()=>document.querySelector('.frame-counter').textContent==='1 / 60');
+    assert.equal(await text(first+' .quality'),'Indexed');
+    await move(60);await move(13);await move(1);
+    const accuracy=await page.evaluate(async bytes=>{
+        const {Media}=await import('./lib/media.js');
+        const m=new Media(1);const failed=[];
+        try{
+            await m.open(new File([new Uint8Array(bytes)],'index-test.mp4',{type:'video/mp4'}));
+            const order=[...Array.from({length:60},(_,i)=>i),59,0,33,16,32,14,56,1,19,39,5,48,12,0];
+            for(const n of order){
+                const got=await m.seek(n);let visible=0;
+                for(let i=0;i<6;i++)visible|=Number(m.ctx.getImageData(16+i*32,24,1,1).data[0]>128)<<i;
+                const t=(n+Math.floor(n/3))/60;
+                if(!got||visible!==n||m.frame(t)!==n||Math.abs(t-m.t)>.000001)failed.push({n,visible,t,actual:m.t});
+            }
+            return {count:m.count,exact:m.exact,failed};
+        }finally{m.close();m.video.remove()}
+    },Array.from(await readFile(variablePath)));
+    assert.deepEqual(accuracy,{count:60,exact:true,failed:[]});
+    console.log('PASS all 60 variable-rate frame IDs and 14 non-sequential seeks with B-frames');
 
-
-
+    const portrait=join(root,'tests/fixtures/portrait.mp4');
+    await selectFile(portrait);
+    await page.waitForFunction(()=>document.querySelector('.dimensions').textContent.startsWith('96 × 192'));
+    assert.equal(await text(first+' .quality'),'Indexed');await move(14);
+    const readVisible=()=>page.evaluate(()=>{
+        const scene=document.querySelector('.scene'),c=scene.getContext('2d');
+        let n=0;
+        for(let i=0;i<6;i++){
+            const x=scene.width/2-scene.height/8,y=scene.height*(1-(16+32*i)/192);
+            if(c.getImageData(x,y,1,1).data[0]>128)n|=1<<i;
+        }
+        return n;
+    });
+    assert.equal(await readVisible(),13);
+    await cmd('playback-mode',first);await field('mode').selectOption('browser');await ok();
+    await q('.video-layer',first).waitFor();
+    assert.equal(await text(first+' .quality'),'Browser video');
+    await key('ArrowRight');await frames(15);
+    const nativePNG=await download(()=>cmd('png',first),'portrait.png');
+    assert.equal(nativePNG.bytes.readUInt32BE(16),96);assert.equal(nativePNG.bytes.readUInt32BE(20),192);
+    await menu('Video','playback-mode');await field('mode').selectOption('canvas');await ok();
+    await q('.video-layer',first).waitFor({state:'detached'});assert.equal(await readVisible(),14);
+    console.log('PASS portrait rotation metadata, presentation order and direct video fallback');
+    await reset();
+    await cmd('capture','#mainbar');
+    assert.equal(await q('#camera-preview').evaluate(v=>v.srcObject),null);
+    await q('.start-camera').click();
+    await page.waitForFunction(()=>!document.querySelector('.record').disabled);
+    assert.equal(await q('#camera-preview').evaluate(v=>v.srcObject.getAudioTracks().length),0);
+    await q('.record').click();await page.waitForTimeout(900);
+    const recorded=await download(()=>q('.record').click(),'capture.webm');
+    assert.ok(recorded.bytes.length>1000);
+    await page.waitForFunction(()=>document.querySelector('.file').textContent.startsWith('Capture-'),null,{timeout:18000});
+    await key('ArrowRight');await frames(2);
+    console.log('PASS synthetic camera access, silent recording, local download and replay',recorded.name);
+    await reset();
+    for(const [w,h] of [[1280,720],[1024,768],[820,1024],[412,850],[1440,900]]){
+        await page.setViewportSize({width:w,height:h});
+        await page.waitForTimeout(150);
+        const bounds=await q('.scene',first).boundingBox();
+        assert.ok(bounds?.width>200&&bounds?.height>110,'Player at '+w+' × '+h+' '+JSON.stringify(bounds));
+        assert.ok((await q('[data-cmd=play]',first).boundingBox()).y<h);
+    }
+    console.log('PASS player viewport and transport at phone, tablet and desktop sizes');
     assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
     console.log('PASS no browser errors or third-party network requests');
 } catch(e){
-    console.error('Last message:',await text('#toast'),'Dialog:',await q('dialog h2').allTextContents(),errors.slice(0,3));
+    console.error('Last message:',await q('#toast').allTextContents(),'Dialog:',await q('dialog h2').allTextContents(),errors.slice(0,3));
     await page.screenshot({path:join(out,'failure.png')});throw e;
 } finally {await ctx.close();await browser.close()}

@@ -37,7 +37,7 @@ export function deckLayout(slot){
     const btns=groups.map((g,i)=>barTool(g[0],i,g.length>1)).join('');
     return `<div class="deck-info">
         <button data-cmd="file-menu" class="file-title"><i class="deck-letter">${id}</i>${icon('film')}<strong class="file">Playback screen</strong>${icon('chevron-down')}</button>
-        <span class="dimensions"></span><span class="clip-fps"></span><span class="quality"></span>
+        <span class="dimensions"></span><span class="clip-fps"></span><button type="button" data-cmd="playback-mode" class="quality" aria-label="Playback mode"></button>
         <b class="spacer"></b>
         ${btn('mute','Toggle sound','volume-x')}
         ${btn('panel','Show or hide side panel','panel-right')}

@@ -36,7 +36,7 @@ export function entries(a,d,which){
             ['counter-rotate','Rotate 90° counterclockwise','rotate-ccw','',!r],['mirror','Mirror','flip-horizontal','',!r,d.doc?.view.mirror],
             ['restore-image','Reset image adjustments','rotate-ccw','',!r],'-',
             ['zoom-in','Zoom in','zoom-in','Ctrl++',!r],['zoom-out','Zoom out','zoom-out','Ctrl+−',!r],['zoom-fit','Fit to screen','maximize','Esc',!r],snap];
-        case 'Video':return [speed,['overview','Overview…','grid-3x3','',!r],['reverse','Reverse','rewind','',!r,d.reverse],
+        case 'Video':return [speed,['playback-mode','Playback mode…','film','',!r||d.media.image],['overview','Overview…','grid-3x3','',!r],['reverse','Reverse','rewind','',!r,d.reverse],
             ['loop','Loop','repeat','',!r,d.loop],['pause-keys','Pause on key images','circle-pause','',!r,a.pauseOnKey],'-',
             ['goto','Go to frame…','scan-line','G',!r],['zero','Set time origin','pin','',!r],['reset-zero','Reset time origin','rotate-ccw','',!r],'-',
             ['in','Set start of working zone','zin','I',!r],['out','Set end of working zone','zout','O',!r],

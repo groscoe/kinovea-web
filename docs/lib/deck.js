@@ -77,25 +77,34 @@ export class Deck {
         new ResizeObserver(()=>this.paint()).observe(this.stage);
     }
     async load(file,demo=false){
-        this.pause();this.select(null);this.clearDraft();
-        this.doc=null;this.dirty=false;this.refresh();
-        this.q('.empty').hidden=true;this.message('Opening video…');
+        if(this.loading)throw new Error('Please wait for the current file to open.');
+        this.app.pauseAll();this.clearDraft();this.loading=true;
+        this.message('Opening video…');
+        // Keep the current analysis intact if the codec or file is unsupported.
+        const previous=this.media,candidate=new Media(this.slot);
         try {
-            await this.media.open(file,demo);
-            if(!this.media.loaded)return;
-            this.setDocument(demo?sampleAnalysis(this.media.meta):fresh(this.media.meta));
+            await candidate.open(file,demo);
+            if(!candidate.loaded)throw new Error('Video opening interrupted.');
+            const doc=demo?sampleAnalysis(candidate.meta):fresh(candidate.meta);
+            previous.destroy();this.media=candidate;
+            this.canvas.before(candidate.video);
+            E.IndexFrames(this.slot,candidate.index?.times||[]);
+            this.setDocument(doc);
             this.speed=100;this.reverse=false;this.loop=true;this.hideDrawings=false;this.setTool('pointer');this.fit();
         }catch(err){
-            this.media.close();
+            if(this.media===previous){
+                candidate.destroy();
+                E.IndexFrames(this.slot,previous.index?.times||[]);
+            }
             throw new Error('Could not open '+file.name+'. '+(err.message||'Try a browser-supported H.264 MP4.'));
-        }finally{this.message('');this.refresh();}
+        }finally{this.loading=false;this.message('');this.refresh();}
     }
     setDocument(doc,dirty=false){
         this.doc=doc;this.dirty=dirty;this.selected=null;this.clearDraft();
         this.undoStack=[];this.redoStack=[];this.refresh();
     }
     close(){
-        this.pause();this.media.close();this.doc=null;this.selected=null;this.dirty=false;
+        this.pause();this.media.close();this.media.video.classList.remove('video-layer');this.media.video.removeAttribute('style');this.doc=null;this.selected=null;this.dirty=false;
         this.clearDraft();this.undoStack=[];this.redoStack=[];this.refresh();
     }
     remember(){this.checkpoint()}
@@ -136,7 +145,17 @@ export class Deck {
         if(!w||!h)return;
         const c=setup(this.canvas,w,h,Math.min(devicePixelRatio,2));
         this.view=viewport(w,h,this.doc,this.zoom,...this.pan);
-        this.hits=paint(c,this.doc,this.media.canvas,this.t,this.view,{
+        const m=this.media,v=m.video,direct=m.direct;
+        v.classList.toggle('video-layer',direct);
+        if(direct){
+            const {brightness,contrast,saturation,grayscale}=this.doc.view;
+            const filter=brightness===100&&contrast===100&&saturation===100&&!grayscale?'none':
+                'brightness('+brightness+'%) contrast('+contrast+'%) saturate('+(grayscale?0:saturation)+'%)';
+            // Keep the composited layer near viewport size on high-DPI devices.
+            const scale=Math.min(1,this.view.scale),tr=this.view.transform.scale(1/scale);
+            Object.assign(v.style,{width:m.w*scale+'px',height:m.h*scale+'px',transform:tr.toString(),filter});
+        }else if(v.style.length)v.removeAttribute('style');
+        this.hits=paint(c,this.doc,direct?v:m.canvas,this.t,this.view,{direct,
             draft:this.draft,selected:this.selected,hover:this.hover,handles:!this.playing&&!this.hideHandles,
             hidden:this.hideDrawings,timecode:this.app.timecode
         });
@@ -201,7 +220,8 @@ export class Deck {
         const badge=this.q('.quality');badge.hidden=m.image;
         const exact=m.exact;
         badge.textContent=exact?'Indexed':(m.index?'Native seeking':'Approx. fps');
-        badge.title=exact?'Indexed presentation timestamps with frame decoding':m.index?'Indexed timestamps with browser seeking':'Frame rate estimated. Use Video → Configure video timing.';
+        if(m.browserMode)badge.textContent=m.index?'Browser video':'Browser · ~fps';
+        badge.title='Change playback mode. '+(exact?'Indexed presentation timestamps with frame decoding':m.index?'Indexed timestamps with browser seeking':'Frame rate estimated. Use Video → Configure video timing.');
         badge.classList.toggle('approx',!exact);
         this.find('key').classList.toggle('active',!!this.key);
         if(notify)this.app.position(this);
@@ -245,11 +265,16 @@ export class Deck {
     }
     async step(count,wrap=false){
         if(!this.ready)return;
+        const pending=this.stepTarget;
         this.app.pauseGroup(this);
         const [l,r]=this.range;
-        const n=(this.desired??this.media.n)+count;
+        // Preserve rapid repeated steps while the previous decode is in flight.
+        const n=(pending??this.media.n)+count;
         const target=wrap?(n<l?r:n>r?l:n):clamp(n,l,r);
-        return this.seek(target);
+        this.stepTarget=target;
+        const sequence=this.run;
+        try{return await this.seek(target)}
+        finally{if(this.run===sequence)this.stepTarget=null}
     }
     async jumpKey(sign){
         this.pause();const [l,r]=this.range;
@@ -259,7 +284,7 @@ export class Deck {
         await this.seek(ks.find(n=>(n-this.media.n)*sign>0)??ks[0]);
     }
     pause(){
-        this.run++;this.playing=false;this.desired=null;clearTimeout(this.timer);
+        this.run++;this.playing=false;this.desired=this.stepTarget=null;clearTimeout(this.timer);
         this.media.stop();this.refreshTransport();this.app.transport?.();
     }
     async play(onFinish){
@@ -284,25 +309,38 @@ export class Deck {
         try{
             if(m.n===last||m.n<l||m.n>r)await this.seek(start);
             if(!valid())return;
-            // Reverse and extremely slow playback use actual decoded frames.
-            if(this.reverse||this.speed<10){
+            // Stop on the next key even when a high-rate video skips it
+            // between two presentation callbacks.
+            const keys=this.doc.keys.map(k=>m.frame(k.t)).filter(n=>n>=l&&n<=r);
+            const nextKey=this.reverse?keys.reverse().find(n=>n<m.n):keys.find(n=>n>m.n);
+            const stopAtKey=()=>{
+                if(!this.app.pauseOnKey||nextKey==null||(this.reverse?m.n>nextKey:m.n<nextKey))return false;
+                this.pause();this.seek(nextKey).catch(report);return true;
+            };
+            const decodedPlay=()=>{
                 const next=async()=>{
                     if(!valid())return;
-                    if(m.n===last){await finish();return;}
+                    if(m.n===last){await finish();return}
                     const old=m.t,now=performance.now();
                     await this.seek(m.n+(this.reverse?-1:1));
-                    if(!valid())return;
-                    this.timer=setTimeout(()=>next().catch(report),Math.max(0,Math.abs(m.t-old)*100000/this.speed-(performance.now()-now)));
+                    if(!valid()||stopAtKey())return;
+                    this.timer=setTimeout(()=>next().catch(e=>{this.pause();report(e)}),
+                        Math.max(0,Math.abs(m.t-old)*100000/this.speed-(performance.now()-now)));
                 };
-                await next();
-            }else {
+                return next();
+            };
+            if(this.reverse||this.speed<10||m.index?.decoder&&m.video.readyState<2)return await decodedPlay();
+            try{
                 await m.play(this.speed/100,()=>{
-                    if(!valid())return;
+                    if(!valid()||stopAtKey())return;
                     if(m.n>r){finish().catch(report);return;}
                     this.paint();this.updatePosition();
-                    if(this.app.pauseOnKey&&this.key&&m.n!==start){this.pause();return;}
                     if(m.n===r)finish().catch(report);
-                },()=>finish().catch(report));
+                },()=>{if(valid()&&!stopAtKey())finish().catch(report)});
+            }catch(err){
+                if(!valid())return;
+                if(!m.index?.decoder)throw err;
+                return await decodedPlay();
             }
         }catch(e){if(valid()){this.pause();throw e}}
     }

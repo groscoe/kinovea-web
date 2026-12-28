@@ -52,7 +52,7 @@ function trackPanel(d){
       <div class="panel-scroll inspect">
         <label>Drawing<select class="track-choice"><option value="">Select a drawing</option>${options(choices.map(([i,s])=>[i,s.name]),doc.shapes.indexOf(s))}</select></label>
         ${has?`<p class="live-reading">${esc(measure(s,positions(s,d.t),doc,d.t)||s.name)}</p>
-          <small class="track-count">${s.samples.length} positions</small>
+          <small class="track-count">${s.samples.length} position${s.samples.length===1?'':'s'}</small>
           <div class="stack">
           ${btn('track-selected','Track drawing…','track','Track drawing…','',''+(d.media.image?'disabled':''))}
           ${btn('frame-point','Add position at this frame','pin','Add position')}
@@ -92,7 +92,18 @@ export function updateSide(a,light=false){
             k.comment=notes.value;
             $('#mainbar [data-cmd="undo"]').disabled=false;
         };
-        notes.onchange=()=>{checkpoint=false;d.app.update()};
+        // Replacing the panel on blur would remove the next key button
+        // between pointerdown and click.
+        notes.onchange=()=>{
+            checkpoint=false;
+            const row=$('.key-row.active',root);
+            if(row){
+                const glyph=$('.icon',row);
+                if(k.comment&&!glyph)row.insertAdjacentHTML('beforeend',icon('message-square-text'));
+                if(!k.comment)glyph?.remove();
+            }
+            $('.doc-title').textContent='● '+d.media.name;
+        };
     }
     const choices=$('.track-choice',body);if(choices)choices.onchange=e=>d.select(d.doc.shapes[e.target.value]?.id??null);
     const samples=$('.sample-time',body);if(samples)samples.onchange=attempt(async e=>{

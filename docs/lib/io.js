@@ -232,7 +232,7 @@ export async function exportAction(a,d,cmd){
                     '<p class="help">Save the KVA sidecar alongside the original video. The video itself stays unchanged.</p>',{ok:'Save'});
                 if(!q)return;name=q.name.replace(/\.kva$/i,'');
             }
-            download(name+'.kva',writeKva(d.doc),'application/xml;charset=utf-8');rememberName(d);toast('KVA saved. Keep the original video with it.');return;
+            download(name+'.kva',writeKva(d.doc),'application/octet-stream');rememberName(d);toast('KVA saved. Keep the original video with it.');return;
         }
         case 'project':return saveProject(a);
         case 'csv':return exportCSV(d);

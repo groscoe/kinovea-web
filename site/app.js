@@ -34,7 +34,10 @@ class Workbench {
         this.decks.forEach(d=>d.refresh());
     }
     async start(){
-        if(this.options.demo!==false)await this.active.load(await demoFile(),true);
+        if(this.options.demo!==false){
+            try{await this.active.load(await demoFile(),true)}
+            catch(e){toast('The sample could not open. Drop a local video or image to begin. '+e.message,9000)}
+        }
         this.update();
     }
     activate(d){
@@ -61,7 +64,7 @@ class Workbench {
         $('.doc-title').textContent=d.ready?(d.dirty?'● ':'')+d.media.name:'';
         for(const deck of this.decks)deck.root.classList.toggle('active-deck',deck===d);
         const main=cmd=>$('#mainbar [data-cmd="'+cmd+'"]');
-        for(const cmd of ['save','load','export','rotate','mirror','adjust','zoom-in','zoom-out','zoom-fit'])main(cmd).disabled=!d.ready;
+        for(const cmd of ['save','export','rotate','mirror','adjust','zoom-in','zoom-out','zoom-fit'])main(cmd).disabled=!d.ready;
         main('undo').disabled=!d.undoStack.length;main('redo').disabled=!d.redoStack.length;
         main('swap').disabled=!this.dual;main('two').setAttribute('aria-pressed',this.dual);
         main('one').setAttribute('aria-pressed',!this.dual);main('explorer').setAttribute('aria-pressed',!this.explorer.hidden);
@@ -133,6 +136,8 @@ class Workbench {
     }
     async files(files,d=this.active){
         const media=files.filter(f=>isVideo(f)||isImage(f)),data=files.filter(f=>/\.(kva|xml|json|csv|srt|trc)$/i.test(f.name));
+        const workspace=data.find(f=>/\.json$/i.test(f.name));
+        if(workspace)return loadFile(this,d,workspace,media);
         if(!media.length&&!data.length){toast('Choose a local video, image, project or annotation file.');return;}
         if(media.length>1){
             for(const f of media)if(!this.library.includes(f))this.library.push(f);
@@ -146,7 +151,7 @@ class Workbench {
     }
     pick(input,d){this.target=d;const el=$(input);el.value='';el.click()}
     async action(cmd,d=this.active,el=null,p=null){
-        if(!cmd||this.job)return;
+        if(!cmd||this.job||this.decks.some(k=>k.loading))return;
         if(cmd.startsWith('menu:')||cmd==='export'||cmd==='file-menu'){
             const name=cmd.replace('menu:','');
             return menu(el,entries(this,d,name),k=>this.action(k,d));

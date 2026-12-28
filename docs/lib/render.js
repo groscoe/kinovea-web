@@ -222,8 +222,11 @@ function drawOne(c,d,s,t,v,m,src,alpha,selected,hover,pixelScale,showHandles){
 }
 export function paint(c,d,src,t,v,opts={}){
     const {w,h}=v;
-    if(!opts.transparent){c.fillStyle=opts.paper||'#222b31';c.fillRect(0,0,w,h);}
-    image(c,src,v,d);
+    if(opts.direct)c.clearRect(0,0,w,h);
+    else{
+        if(!opts.transparent){c.fillStyle=opts.paper||'#222b31';c.fillRect(0,0,w,h);}
+        image(c,src,v,d);
+    }
     const hits=[];
     if(!opts.hidden){
         const m=matrix(d);
