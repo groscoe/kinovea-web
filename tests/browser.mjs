@@ -233,6 +233,32 @@ try {
     await menu('Video','playback-mode');await field('mode').selectOption('canvas');await ok();
     await q('.video-layer',first).waitFor({state:'detached'});assert.equal(await readVisible(),14);
     console.log('PASS portrait rotation metadata, presentation order and direct video fallback');
+    await cmd('playback-mode',first);await field('mode').selectOption('software');await ok();
+    await page.waitForFunction(()=>document.querySelector('.quality').textContent==='Wasm video',null,{timeout:25000});
+    assert.equal(await readVisible(),14);await move(3);assert.equal(await readVisible(),2);
+    await move(59);assert.equal(await readVisible(),58);
+    await selectFile(join(root,'tests/fixtures/legacy.avi'));
+    await page.waitForFunction(()=>document.querySelector('.file').textContent==='legacy.avi',null,{timeout:30000});
+    assert.equal(await text(first+' .quality'),'Wasm video');
+    await move(12);
+    const aviFrame=await download(()=>cmd('png',first),'avi.png');
+    assert.equal(aviFrame.bytes.readUInt32BE(16),192);
+    const sw=await page.evaluate(async bytes=>{
+        const {SoftwareVideo}=await import('./lib/software.js'),m=new SoftwareVideo(),errors=[];
+        try{
+            const info=await m.open(new File([new Uint8Array(bytes)],'variable.mp4'),1920,true);
+            const order=[...Array.from({length:60},(_,i)=>i),59,0,33,16,32,14,56,1,19,39,5,48,12,0];
+            for(const n of order){
+                const frame=await m.read(info.times[n],.000002);
+                const rgb=new Uint8Array(frame.pixels);let visible=0;
+                for(let i=0;i<6;i++)visible|=Number(rgb[(24*192+16+32*i)*4]>128)<<i;
+                if(visible!==n||Math.abs(frame.time-(n+Math.floor(n/3))/60)>.000001)errors.push([n,visible,frame.time]);
+            }
+            return errors;
+        }finally{m.close()}
+    },Array.from(await readFile(variablePath)));
+    assert.deepEqual(sw,[]);
+    console.log('PASS Wasm FFmpeg decoding, 74 VFR frame selections, portrait orientation and automatic legacy AVI fallback');
     await reset();
     await cmd('capture','#mainbar');
     assert.equal(await q('#camera-preview').evaluate(v=>v.srcObject),null);

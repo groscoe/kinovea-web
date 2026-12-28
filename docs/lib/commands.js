@@ -127,16 +127,33 @@ async function playbackMode(d){
     const m=d.media;
     if(!d.ready||m.image)return;
     const info=m.index?.codec?esc(m.index.codec)+' · '+m.count+' indexed frames':'Estimated frame rate. Check Configure video timing.';
+    const modes=m.softwareOnly?[]:[['auto','Automatic'],['browser','Browser video'],['canvas',m.index?.decoder?'Decoded frames':'Canvas frames']];
+    modes.push(['software','Software decoder (Wasm)']);
     const q=await dialog('Playback mode','<p>'+m.w+' × '+m.h+' px · '+info+'</p>'+
-        choice('mode','Video display',[['auto','Automatic'],['browser','Browser video'],['canvas',m.index?.decoder?'Decoded frames':'Canvas frames']],m.mode)+
+        choice('mode','Video display',modes,m.mode)+
         '<p class="help">If the picture looks black, switch between Browser video and frames. Browser video puts the native video under your drawings and uses approximate seeking. Decoded frames use the MP4 index for precise stepping when available.</p>'+
-        '<p class="help">This setting applies to the open clip. It leaves annotations, timing and calibration intact.</p>',{ok:'Apply'});
+        '<p class="help"><b>Software decoder</b> uses local FFmpeg in WebAssembly if the browser cannot display a clip. Playback is silent and can be slower than real time. The preview and exports may use a reduced-resolution source for large frames. Source coordinates are preserved.</p>',{ok:'Apply'});
     if(!q)return;
-    const previous=m.mode;
+    const previous=m.mode,time=m.t,oldFps=m.fps;
+    const oldIndex=m.index,oldCount=m.count;
     try{
-        m.mode=q.mode;await d.seek(m.n,true,true);d.refresh();
-        if(m.mode==='browser'&&m.index?.decoder)m.index.decoder.clear();
-    }catch(e){m.mode=previous;await d.seek(m.n,true,true);d.refresh();throw e}
+        d.loading=true;
+        if(q.mode==='software'){
+            d.message('Opening software decoder…');
+            await m.enableSoftware();
+        }else m.mode=q.mode;
+        await d.seek(m.frame(time),true,true);
+        if(near(d.doc.capture,oldFps,.001))d.doc.capture=m.fps;
+        Object.assign(d.doc.video,m.meta);d.refresh();
+        if(m.mode==='browser')m.index?.decoder?.clear();
+        if(m.mode!=='software')m.releaseSoftware();
+    }catch(e){
+        m.mode=previous;
+        if(previous!=='software')m.releaseSoftware();
+        m.fps=oldFps;m.index=oldIndex;m.count=oldCount;
+        E.IndexFrames(d.slot,oldIndex?.times||[]);
+        await d.seek(m.frame(time),true,true);d.refresh();throw e;
+    }finally{d.loading=false;d.message('')}
 }
 async function timing(d){
     const m=d.media;

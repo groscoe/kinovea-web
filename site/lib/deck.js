@@ -176,7 +176,7 @@ export class Deck {
         this.find('mirror')?.setAttribute('aria-pressed',String(this.doc.view.mirror));
         this.find('visibility').innerHTML=icon(this.hideDrawings?'eye-off':'eye');
         this.find('mute').innerHTML=icon(m.video.muted?'volume-x':'volume-2');
-        this.find('mute').disabled=m.image;
+        this.find('mute').disabled=m.image||m.mode==='software';
         this.q('.style-btn').style.setProperty('--paint',this.shape?.color||this.color||'#ed842f');
         this.paint();this.updatePosition(false);this.app.update();
     }
@@ -222,6 +222,10 @@ export class Deck {
         badge.textContent=exact?'Indexed':(m.index?'Native seeking':'Approx. fps');
         if(m.browserMode)badge.textContent=m.index?'Browser video':'Browser · ~fps';
         badge.title='Change playback mode. '+(exact?'Indexed presentation timestamps with frame decoding':m.index?'Indexed timestamps with browser seeking':'Frame rate estimated. Use Video → Configure video timing.');
+        if(m.mode==='software'){
+            badge.textContent=m.index?'Wasm video':'Wasm · ~fps';
+            badge.title='FFmpeg software decoding. Video only. Click to change playback mode.';
+        }
         badge.classList.toggle('approx',!exact);
         this.find('key').classList.toggle('active',!!this.key);
         if(notify)this.app.position(this);
@@ -329,7 +333,7 @@ export class Deck {
                 };
                 return next();
             };
-            if(this.reverse||this.speed<10||m.index?.decoder&&m.video.readyState<2)return await decodedPlay();
+            if(this.reverse||this.speed<10||m.mode==='software'||m.index?.decoder&&m.video.readyState<2)return await decodedPlay();
             try{
                 await m.play(this.speed/100,()=>{
                     if(!valid()||stopAtKey())return;

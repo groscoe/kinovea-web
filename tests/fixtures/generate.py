@@ -19,3 +19,6 @@ if proc.wait():
     raise SystemExit('ffmpeg could not generate the H.264 test clip')
 subprocess.run(['ffmpeg','-v','error','-y','-display_rotation','90','-i',str(folder/'index-test.mp4'),
                 '-c','copy',str(folder/'portrait.mp4')], check=True)
+subprocess.run(['ffmpeg','-v','error','-y','-i',str(folder/'index-test.mp4'),
+                '-vf','setpts=N/30/TB','-r','30','-an','-c:v','mpeg4','-g','15',
+                '-q:v','2',str(folder/'legacy.avi')],check=True)

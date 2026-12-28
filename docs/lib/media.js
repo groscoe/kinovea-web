@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 import {createFile,DataStream,Endianness} from '../vendor/mp4box/mp4box.all.mjs';
 import {E,clamp,waitEvent} from './core.js';
+import {SoftwareVideo} from './software.js';
 
 const mobile=matchMedia('(pointer:coarse)').matches||/Android|iPhone|iPad/i.test(navigator.userAgent);
 const release=frame=>{if(frame?.close)frame.close();else if(frame)frame.width=frame.height=0};
 export function isImage(file){return /^image\//.test(file.type)||/\.(png|jpe?g|bmp|avif|webp|gif)$/i.test(file.name)}
-export function isVideo(file){return /^video\//.test(file.type)||/\.(mp4|m4v|mov|avi|webm|mkv|ogv|mpeg|mpg|3gp|mts|m2ts)$/i.test(file.name)}
+export function isVideo(file){return /^video\//.test(file.type)||/\.(mp4|m4v|mov|avi|webm|mkv|ogv|mpeg|mpg|3gp|mts|m2ts|wmv|asf|flv|ts|dv)$/i.test(file.name)}
 export async function demoFile(){
     const resp=await fetch('./assets/Pedal-stroke.mp4');
     if(!resp.ok) throw new Error('Could not read the local demo');
@@ -176,10 +177,10 @@ export class Media {
     time(n){return E.FrameTime(this.slot,n,this.fps||30)}
     frame(t){return E.FrameNumber(this.slot,t,this.fps||30,this.count||1)}
     get browserMode(){
-        return !this.image && (this.mode==='browser'||(!this.index?.decoder&&this.mode!=='canvas')||
+        return !this.image && this.mode!=='software' && (this.mode==='browser'||(!this.index?.decoder&&this.mode!=='canvas')||
             (this.mode==='auto'&&mobile&&this.w*this.h>2_100_000&&this.video.readyState>=2));
     }
-    get exact(){return this.image || (!!this.index?.decoder&&!this.browserMode)}
+    get exact(){return this.image || (this.mode==='software'?!!this.index?.times:!!this.index?.decoder&&!this.browserMode)}
     get direct(){return this.fromVideo&&this.mode!=='canvas'&&(this.browserMode||mobile)}
     // Use the browser's composited video for large/unsupported files. Only
     // materialize a native-resolution copy for analysis or an export.
@@ -196,14 +197,50 @@ export class Media {
     close(){
         this.revision++;this.loaded=false;
         this.index?.decoder?.clear();this.index=null;
+        this.releaseSoftware();this.softwareOnly=false;
         E.IndexFrames(this.slot,[]);
         this.video.pause();this.video.removeAttribute('src');this.video.load();
         if(this.url)URL.revokeObjectURL(this.url);
         this.url=null;this.file=null;this.n=0;this.fromVideo=this.bufferDirty=false;
         this.buffer.width=this.buffer.height=0;
     }
-    async open(file,demo=false) {
+    releaseSoftware(){
+        this.soft?.close();this.soft=null;
+    }
+    async enableSoftware(initial=false){
+        this.index?.decoder?.clear();
+        if(!this.soft?.worker){
+            this.soft=new SoftwareVideo();
+            const info=await this.soft.open(this.file,mobile?1920:4096,!this.index?.times);
+            if(initial){
+                this.w=info.w;this.h=info.h;this.duration=info.duration;
+                this.buffer.width=this.w;this.buffer.height=this.h;
+                this.fps=info.rate;this.count=Math.max(1,Math.round(this.duration*this.fps));
+            }else if(info.w!==this.w||info.h!==this.h){
+                this.releaseSoftware();
+                throw new Error('The software decoder reports different dimensions. Your original view has been kept.');
+            }
+            if(!this.index?.times&&info.times?.length>1){
+                const fps=info.times.length/info.duration;
+                this.fps=Number.isFinite(fps)&&fps>0?fps:info.rate;this.count=info.times.length;
+                this.index={times:info.times,fps:this.fps,timescale:info.timescale,first:info.first,decoder:null,codec:'FFmpeg'};
+                E.IndexFrames(this.slot,info.times);
+            }
+        }
+        this.mode='software';this.loaded=true;
+    }
+    async open(file,demo=false){
         this.close();
+        try{return await this.openBrowser(file,demo)}
+        catch(err){
+            if(this.image)throw err;
+            console.info('Opening with local FFmpeg',err.message);
+            this.softwareOnly=true;
+            await this.enableSoftware(true);
+            if(!await this.seek(0))throw new Error('Video opening interrupted.');
+        }
+    }
+    async openBrowser(file,demo=false) {
         const token=this.revision;
         this.mode='auto';this.file=file; this.name=file.name;this.demo=demo;
         this.image=isImage(file);this.url=URL.createObjectURL(file);
@@ -271,6 +308,16 @@ export class Media {
         if(!this.loaded||this.image)return this.loaded;
         this.stop();
         const n=clamp(Math.round(frame),0,this.count-1),token=this.revision;
+        if(this.mode==='software'){
+            const target=this.time(n);
+            const pixels=await this.soft.read(target,this.index?.times?.length ? .000002 : .48/this.fps);
+            if(!pixels||token!==this.revision)return false;
+            if(this.index?.times?.length && Math.abs(pixels.time-target)>Math.max(.00005,.01/this.fps))
+                throw new Error('The decoder could not locate the requested frame. Try Browser video.');
+            this.fromVideo=this.bufferDirty=false;
+            this.soft.draw(pixels,this.context,this.w,this.h);
+            this.n=n;return true;
+        }
         if(this.index?.decoder&&!this.browserMode){
             try {
                 const frame=await this.index.decoder.read(n);

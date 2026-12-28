@@ -18,7 +18,9 @@ An independent, browser-based port of the Kinovea motion analysis workflow. The 
 
 ## Compatibility
 
-Use a current desktop browser. An **Indexed** badge means the player mapped the MP4 sample table and can decode by presentation timestamp with WebCodecs. H.264 MP4 is the best starting point. Fallback browser seeking is approximate. On phones, large videos use a native video layer with drawings above it. If a picture looks black, tap the playback badge or choose **Video → Playback mode** and switch between **Browser video** and **Decoded frames** (or **Canvas frames**). Check **Video → Configure video timing** for the recording rate, especially for slow motion. Media format support, shortcuts, camera access and export codecs depend on the browser and operating system.
+Use a current desktop browser. An **Indexed** badge means the player mapped the MP4 sample table and can decode by presentation timestamp with WebCodecs. H.264 MP4 is the best starting point. Fallback browser seeking is approximate. On phones, large videos use a native video layer with drawings above it. If the picture looks black, tap the playback badge or choose **Video → Playback mode → Software decoder (Wasm)**. This uses an independent local FFmpeg decoder. **Browser video** and **Decoded frames** (or **Canvas frames**) switch back to the browser's decoders. Check **Video → Configure video timing** for the recording rate, especially for slow motion. Media format support, shortcuts, camera access and export codecs depend on the browser and operating system.
+
+When the browser cannot open a clip, the app automatically tries an optional FFmpeg worker. It reads local file slices and supports a subset of codecs, including H.264, HEVC, Motion JPEG, MPEG-4 Part 2 and ProRes. Software playback is silent and can run slower than real time. It preserves source coordinates but can resample large images for display, tracking and export (longest side up to 1920 pixels on touch devices and 4096 elsewhere). The optional module is downloaded only when needed. Unsupported files can still fail.
 
 This port covers playback, working zones, key images, comments, drawings and posture templates, calibration, tracking, charts, two-screen review, browser camera capture and exports. It has its own interface built around the desktop controls. It does not include the Windows video drivers, industrial camera SDKs or the full desktop codec stack. Annotated video export is silent. Keep a backup of desktop KVA files. The reader and writer support a subset of desktop XML and add a web extension for lossless web editing. Unrecognized desktop objects may have no web equivalent. Windows interoperability has not been verified with a running desktop application.
 
@@ -52,11 +54,12 @@ npm test
 Set `CHROME_PATH` for another Chromium executable and `BASE_URL` for a deployed instance. The tests use an isolated browser profile, the generated demo, synthetic camera input and test fixtures. No user's video is required.
 
 - `engine/upstream/` contains Kinovea geometry, filtering, statistics and timeline sources. `engine/` adds the WebAssembly exports, time mapping, calibration and tracking.
+- `decoder/` and `site/decoder/` implement the optional worker. To rebuild its checked-in Wasm and JavaScript, put Emscripten 3.1.34 on your PATH and run `sh scripts/build-decoder.sh` before building the site. The script extracts the included unmodified FFmpeg release, builds static libraries without networking or threads, and links the reader. Only the worker uses these libraries.
 - `site/` contains the browser application. `scripts/catalog.py` optionally refreshes the tool catalog and icons when this project is inside the desktop checkout.
 - `scripts/demo.mjs` generates the cycling sample and ground-truth marker coordinates. Regeneration also requires FFmpeg.
 - `tests/fixtures/` includes the upstream KVA test files and a synthetic, variable-frame-rate video.
 
 ## License
 
-[GNU GPL v2](LICENSE.md). Based on Kinovea by Joan Charmant and contributors, including original drawing definitions, graphics and test fixtures. This independent port is unaffiliated with the upstream project. See [third-party notices](licenses/) for .NET, MP4Box.js, mp4-muxer, fflate and Lucide.
+[GNU GPL v2](LICENSE.md). Based on Kinovea by Joan Charmant and contributors, including original drawing definitions, graphics and test fixtures. This independent port is unaffiliated with the upstream project. See [third-party notices](licenses/) for .NET, MP4Box.js, mp4-muxer, fflate, Lucide and Emscripten. The optional decoder uses [FFmpeg](https://ffmpeg.org/) 8.1.4, [LGPL v2.1 or later](licenses/FFmpeg.txt). Its [exact source archive](licenses/ffmpeg-8.1.4.tar.xz) and [build script](scripts/build-decoder.sh) are included.
 
