@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
-import {btn,icon,esc,$,$$,options,attempt} from './ui.js';
-import {num,short,near} from './core.js';
-import {displayTime,measure,positions,trackable,opacity,angleTools,title} from './model.js';
-import {toolIcon} from './layout.js';
+import {btn,icon,esc,$,$$,options,attempt} from './ui.js?v=38022ab4d8ca';
+import {num,short,near} from './core.js?v=38022ab4d8ca';
+import {displayTime,measure,positions,trackable,opacity,angleTools,title} from './model.js?v=38022ab4d8ca';
+import {toolIcon} from './layout.js?v=38022ab4d8ca';
 
 export function explorerView(a){
     a.explorer.innerHTML=`<div class="sidebar-top"><strong>File explorer</strong>${btn('explorer','Hide explorer','x')}</div>

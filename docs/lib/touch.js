@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // Touchscreens don't expose native title tooltips. One gesture can also
 // generate both a long press and a contextmenu event on Android.
-import {$,clampToScreen,menuHide} from './ui.js';
+import {$,clampToScreen} from './ui.js?v=38022ab4d8ca';
 
 let blockUntil=0;
 export function heldPress(){
@@ -36,6 +36,7 @@ export function bindControls(openTools){
         const above=r.top-tip.offsetHeight-15;
         clampToScreen(tip,x,above>6?above:r.bottom+21,6);
     }
+    const toolButton=b=>b.closest('.tool-group')?.querySelector('button.sub');
     function choose(g){
         if(!g||g.moved||g.held||!g.button.isConnected)return;
         g.held=true;heldPress();clearTimeout(g.hint);
@@ -43,7 +44,7 @@ export function bindControls(openTools){
             hide();
             // Showing an already open group must never toggle it off.
             const menu=$('#menu');
-            if(menu.hidden||menu.anchor!==g.button)openTools(g.button);
+            if(menu.hidden||menu.anchor!==g.group)openTools(g.group);
         }else if(g.touch)show(g.button);
     }
     function clear(g){
@@ -61,13 +62,19 @@ export function bindControls(openTools){
         if(!g.held)show(g.button);
         if(!tip.hidden)fade=setTimeout(hide,g.held?2200:1550);
     }
-    document.addEventListener('pointerdown',e=>{
+    // Capture before the outside-pointer handler. Some browsers follow a
+    // touch with mouse events at the very same point, even after a hold.
+    window.addEventListener('pointerdown',e=>{
+        if(e.pointerType==='mouse'&&performance.now()<blockUntil&&lastTouch?.held&&
+            e.sourceCapabilities?.firesTouchEvents!==false&&lastTouch.button.contains(e.target)){
+            e.preventDefault();e.stopImmediatePropagation();return;
+        }
         blockUntil=0;hide();
         if(active){clear(active);active=null}
         if(!e.isPrimary||e.button!==0)return;
         const b=e.target.closest('button[title],button[aria-label]');
         if(!b||b.closest('#menu')||b.matches('.handle'))return;
-        const touch=e.pointerType==='touch'||e.pointerType==='pen',group=b.classList.contains('sub');
+        const touch=e.pointerType==='touch'||e.pointerType==='pen',group=toolButton(b);
         if(!touch&&!group)return;
         const g=active={button:b,group,touch,id:e.pointerId,x:e.clientX,y:e.clientY,held:false,moved:false};
         if(touch){
@@ -85,29 +92,22 @@ export function bindControls(openTools){
     document.addEventListener('pointerup',e=>finish(e),true);
     document.addEventListener('pointercancel',e=>finish(e,true),true);
     document.addEventListener('click',e=>{
-        if(performance.now()<blockUntil&&e.detail!==0){
-            e.preventDefault();e.stopImmediatePropagation();return;
+        if(performance.now()<blockUntil||active?.held){
+            e.preventDefault();e.stopImmediatePropagation();
         }
-        const m=$('#menu'),b=e.target.closest('button.sub');
-        if(b&&!m.hidden&&m.anchor===b){menuHide();e.preventDefault();e.stopImmediatePropagation()}
     },true);
     document.addEventListener('contextmenu',e=>{
         const b=e.target.closest('button[title],button[aria-label]');
         if(!b)return;
         const g=active?.button===b?active:
             lastTouch?.button===b&&performance.now()-lastTouch.ended<950?lastTouch:null;
-        if(e.pointerType==='touch'||g?.touch){
-            e.preventDefault();
-            if(g){clear(g);choose(g)}
-            return;
-        }
-        if(b.classList.contains('sub')){
-            e.preventDefault();hide();
-            if(g)choose(g);
-            else openTools(b);
-        }
+        const group=toolButton(b);
+        if(!group&&e.pointerType!=='touch'&&!g?.touch)return;
+        e.preventDefault();
+        if(g){clear(g);choose(g)}
+        else if(group){hide();openTools(group)}
     },true);
-    window.addEventListener('keydown',hide,true);
+    window.addEventListener('keydown',()=>{blockUntil=0;hide()},true);
     window.addEventListener('blur',()=>{clear(active);active=null;hide()});
     window.addEventListener('resize',()=>{
         hide();

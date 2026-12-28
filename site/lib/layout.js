@@ -9,9 +9,15 @@ export const toolIcon=type=>desktop[type]?type:({
     Track:'track',Calibration:'ruler',Origin:'move-3d',Canis:'dog'
 }[type]||'person-standing');
 export const keyboardHint={Line:'L',Angle:'A',Pencil:'P',CrossMark:'M',Label:'T',Track:'R',Arrow:'W',ChronoMulti:'C'};
-export const barTool=(type,index,sub=false)=>btn('tool:'+type,title(type)+(keyboardHint[type]?' ('+keyboardHint[type]+')':'')+
-    (sub?' · Right-click or hold for more tools':''),toolIcon(type),'','tool'+(sub?' sub':''),
-    `data-group="${index}" aria-pressed="false" ${sub?'aria-haspopup="menu" aria-controls="menu" aria-expanded="false"':''}`);
+export function barTool(type,index,sub=false){
+    const popup='aria-haspopup="menu" aria-controls="menu" aria-expanded="false"';
+    const label=title(type)+(keyboardHint[type]?' ('+keyboardHint[type]+')':'');
+    const tool=btn('tool:'+type,label+(sub?' · Right-click or hold for more tools':''),toolIcon(type),'','tool'+(sub?' sub':''),
+        `data-group="${index}" aria-pressed="false" ${sub?popup:''}`);
+    if(!sub)return tool;
+    const arrow=btn('tool-menu','More tools · '+title(type),'chevron-down','','tool-options',popup);
+    return '<div class="tool-group">'+tool+arrow+'</div>';
+}
 export function shellToolbar(){
     return [
         btn('explorer','Show or hide file explorer','explorer'),

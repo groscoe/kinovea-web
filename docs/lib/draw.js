@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
-import {E,clamp,at,copy,near} from './core.js';
-import {standard} from './catalog.js';
+import {E,clamp,at,copy,near} from './core.js?v=38022ab4d8ca';
+import {standard} from './catalog.js?v=38022ab4d8ca';
 import {make,angleTools,keeps,multis,newPoints,dragPoints,editPoint,moveShape,positions,addKey,
-        defaultShow,addSample,updateCal,isModel,lines,quads} from './model.js';
-import {hitTest} from './render.js';
-import {heldPress} from './touch.js';
-import {attempt,toast,report,dialog,esc,field} from './ui.js';
+        defaultShow,addSample,updateCal,isModel,lines,quads} from './model.js?v=38022ab4d8ca';
+import {hitTest} from './render.js?v=38022ab4d8ca';
+import {heldPress} from './touch.js?v=38022ab4d8ca';
+import {attempt,toast,report,dialog,esc,field} from './ui.js?v=38022ab4d8ca';
 
 const screen=(d,e)=>{const r=d.canvas.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]};
 const imagePoint=(d,q)=>q.map((x,i)=>clamp(x,0,i?d.media.h:d.media.w));

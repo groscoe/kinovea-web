@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // All decoding runs off the UI thread. This worker owns one file and is
 // terminated on close, freeing the full decoder, frame cache and Wasm heap.
-import createReader from './ffmpeg.js';
+import createReader from './ffmpeg.js?v=38022ab4d8ca';
 let engine,metadata;
 const errors=['','Invalid video size.','Insufficient memory.','Unsupported container or damaged video.',
     'Unsupported video codec.','Unsupported frame size.','The clip has no valid timeline.'];
 async function open({file,limit,index}){
-    engine=await createReader({source:file,reader:new FileReaderSync(),printErr:msg=>console.info('Local decoder',msg)});
+    const locateFile=name=>new URL(name+new URL(import.meta.url).search,import.meta.url).href;
+    engine=await createReader({source:file,locateFile,reader:new FileReaderSync(),printErr:msg=>console.info('Local decoder',msg)});
     const rc=engine._open_video(file.size,limit,index?1:0);
     if(rc<0)throw new Error(errors[-rc]||'Could not open this video.');
     const [width,height,outWidth,outHeight,rotation,rate,duration,count,secondsPerTick,first]=

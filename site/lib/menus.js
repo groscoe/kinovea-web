@@ -75,6 +75,7 @@ export function context(a,d,e,hit,p){
 export function subtools(d,b){
     const i=Number(b.dataset.group),g=groups[i];if(!g||g.length<=1)return;
     menu(b,g.map(t=>[t,title(t),toolIcon(t),'',false,d.tool===t]),type=>{
-        b.outerHTML=barTool(type,i,true);d.setTool(type);
+        const group=b.closest('.tool-group')||b;
+        group.outerHTML=barTool(type,i,true);d.setTool(type);
     },{above:true});
 }

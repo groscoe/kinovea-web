@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0-only
-import {E,startCore,clamp,copy,near,short,uid} from './lib/core.js';
-import {$,$$,attempt,report,toast,esc,btn,icon,menu,menuHide,ask} from './lib/ui.js';
-import {Deck} from './lib/deck.js';
-import {shellToolbar,panelLayout,syncLayout} from './lib/layout.js';
-import {entries,menuNames,context,subtools} from './lib/menus.js';
-import {demoFile,isVideo,isImage} from './lib/media.js';
-import {title,factor,positions,opacity,measure,fresh} from './lib/model.js';
-import {completeMany} from './lib/draw.js';
-import {paint,viewport} from './lib/render.js';
-import {updateSide,explorerView} from './lib/panel.js';
-import {runAction,properties,calibrate} from './lib/commands.js';
-import {loadFile} from './lib/io.js';
-import {bindControls} from './lib/touch.js';
+import {E,startCore,clamp,copy,near,short,uid} from './lib/core.js?v=38022ab4d8ca';
+import {$,$$,attempt,report,toast,esc,btn,icon,menu,ask} from './lib/ui.js?v=38022ab4d8ca';
+import {Deck} from './lib/deck.js?v=38022ab4d8ca';
+import {shellToolbar,panelLayout,syncLayout} from './lib/layout.js?v=38022ab4d8ca';
+import {entries,menuNames,context,subtools} from './lib/menus.js?v=38022ab4d8ca';
+import {demoFile,isVideo,isImage} from './lib/media.js?v=38022ab4d8ca';
+import {title,factor,positions,opacity,measure,fresh} from './lib/model.js?v=38022ab4d8ca';
+import {completeMany} from './lib/draw.js?v=38022ab4d8ca';
+import {paint,viewport} from './lib/render.js?v=38022ab4d8ca';
+import {updateSide,explorerView} from './lib/panel.js?v=38022ab4d8ca';
+import {runAction,properties,calibrate} from './lib/commands.js?v=38022ab4d8ca';
+import {loadFile} from './lib/io.js?v=38022ab4d8ca';
+import {bindControls} from './lib/touch.js?v=38022ab4d8ca';
 
 class Workbench {
     constructor(){
@@ -158,6 +158,7 @@ class Workbench {
             return menu(el,entries(this,d,name),k=>this.action(k,d));
         }
         if(cmd.startsWith('panel:')){this.panel(cmd.slice(6),true);return;}
+        if(cmd==='tool-menu'&&el&&d.ready)return subtools(d,el.closest('.tool-group').querySelector('button.sub'));
         if(cmd.startsWith('tool:')){
             if(!d.ready)return;this.pauseGroup(d);d.setTool(cmd.slice(5));return;
         }

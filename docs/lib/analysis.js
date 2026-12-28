@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
-import {E,uid,at,clamp,num,short,near,copy,download,suggestName,formatTime,pauseTick} from './core.js';
-import {$,$$,dialog,field,choice,checkbox,options,toast,esc,btn,icon,report} from './ui.js';
-import {angleTools,displayTime,positions,addSample,series,measure,title,factor,real,trackable,addKey} from './model.js';
-import {models} from './catalog.js';
-import {job,csv,tableRows} from './jobs.js';
-import {renderFrame,outputSize} from './render.js';
+import {E,uid,at,clamp,num,short,near,copy,download,suggestName,formatTime,pauseTick} from './core.js?v=38022ab4d8ca';
+import {$,$$,dialog,field,choice,checkbox,options,toast,esc,btn,icon,report} from './ui.js?v=38022ab4d8ca';
+import {angleTools,displayTime,positions,addSample,series,measure,title,factor,real,trackable,addKey} from './model.js?v=38022ab4d8ca';
+import {models} from './catalog.js?v=38022ab4d8ca';
+import {job,csv,tableRows} from './jobs.js?v=38022ab4d8ca';
+import {renderFrame,outputSize} from './render.js?v=38022ab4d8ca';
 
 function pointNames(s) {
     const labels=models[s.type]?.names||({

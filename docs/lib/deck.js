@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
-import {E,clamp,copy,num,short,formatTime,near} from './core.js';
-import {Media} from './media.js';
-import {deckLayout} from './layout.js';
-import {viewport,setup,paint} from './render.js';
-import {fresh,sampleAnalysis,bounds,addKey,keyAt,displayTime,factor,opacity,title} from './model.js';
-import {$,$$,attempt,icon,toast,report} from './ui.js';
-import {bindDrawing} from './draw.js';
+import {E,clamp,copy,num,short,formatTime,near} from './core.js?v=38022ab4d8ca';
+import {Media} from './media.js?v=38022ab4d8ca';
+import {deckLayout} from './layout.js?v=38022ab4d8ca';
+import {viewport,setup,paint} from './render.js?v=38022ab4d8ca';
+import {fresh,sampleAnalysis,bounds,addKey,keyAt,displayTime,factor,opacity,title} from './model.js?v=38022ab4d8ca';
+import {$,$$,attempt,icon,toast,report} from './ui.js?v=38022ab4d8ca';
+import {bindDrawing} from './draw.js?v=38022ab4d8ca';
 
 export class Deck {
     constructor(app,slot){

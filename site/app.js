@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 import {E,startCore,clamp,copy,near,short,uid} from './lib/core.js';
-import {$,$$,attempt,report,toast,esc,btn,icon,menu,menuHide,ask} from './lib/ui.js';
+import {$,$$,attempt,report,toast,esc,btn,icon,menu,ask} from './lib/ui.js';
 import {Deck} from './lib/deck.js';
 import {shellToolbar,panelLayout,syncLayout} from './lib/layout.js';
 import {entries,menuNames,context,subtools} from './lib/menus.js';
@@ -158,6 +158,7 @@ class Workbench {
             return menu(el,entries(this,d,name),k=>this.action(k,d));
         }
         if(cmd.startsWith('panel:')){this.panel(cmd.slice(6),true);return;}
+        if(cmd==='tool-menu'&&el&&d.ready)return subtools(d,el.closest('.tool-group').querySelector('button.sub'));
         if(cmd.startsWith('tool:')){
             if(!d.ready)return;this.pauseGroup(d);d.setTool(cmd.slice(5));return;
         }

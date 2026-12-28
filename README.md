@@ -10,7 +10,7 @@ An independent, browser-based port of the Kinovea motion analysis workflow. The 
 
 1. Try the included synthetic cycling video or drop your own clip on the screen. To resume a session, drop the clip and its KVA file together.
 2. Play with **Space**, step with the arrow keys or wheel, set the working zone with **I** and **O**, and use **Home** and **End** to jump to its limits.
-3. Add key images with **Insert** or **K**. Write comments in the side panel. Right-click a tool with a triangle for its variants.
+3. Add key images with **Insert** or **K**. Write comments in the side panel. Right-click a tool with a triangle for its variants. On a phone, tap the arrow beside a tool or hold its icon, lift your finger and tap an option. Swipe the toolbar to reach more groups. Tap an icon for its name or hold a single-action button to see its label without activating it.
 4. Draw a line across a known distance and right-click it to **Calibrate measure**. For a planar scene, position and calibrate the four corners of the perspective grid. Only measure in the calibrated plane.
 5. Use **A** to position an angle. Drag the handles, then right-click the drawing to configure it or track it. For a single moving feature, right-click the video and choose **Track path**. Check the result frame by frame and correct any drift. Under **Tools**, inspect linear or angular kinematics and export the data.
 6. For a comparison, use **View → Two playback screens**. Align two events, synchronize, step together, and try the overlay with **F9**.
@@ -50,6 +50,8 @@ After a full build, `python3 scripts/build.py --skip-engine` copies UI changes u
 npm install
 npm test
 ```
+
+The static build versions its script, style and engine URLs together. Check **Help → About Kinovea Web** for the build identifier.
 
 Set `CHROME_PATH` for another Chromium executable and `BASE_URL` for a deployed instance. The tests use an isolated browser profile, the generated demo, synthetic camera input and test fixtures. No user's video is required.
 

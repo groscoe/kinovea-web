@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
-import {E,at,points,clamp,copy,uid,formatTime,near,num,short} from './core.js';
-import {dialog,field,choice,checkbox,options,toast,ask,esc,btn,icon,$,$$,menu} from './ui.js';
+import {E,at,points,clamp,copy,uid,formatTime,near,num,short} from './core.js?v=38022ab4d8ca';
+import {dialog,field,choice,checkbox,options,toast,ask,esc,btn,icon,$,$$,menu} from './ui.js?v=38022ab4d8ca';
 import {fresh,keyAt,addKey,positions,addSample,moveShape,opacity,trackable,angleTools,title,modes,make,newPoints,measure,
-    matrix,units,updateCal,displayTime,real,stopwatch,factor,shapeColor,isModel,counters} from './model.js';
-import {models} from './catalog.js';
-import {commitShape} from './draw.js';
-import {exportAction} from './io.js';
-import {chart,tracking,overview} from './analysis.js';
-import {camera} from './capture.js';
-import {showHelp} from './help.js';
+    matrix,units,updateCal,displayTime,real,stopwatch,factor,shapeColor,isModel,counters} from './model.js?v=38022ab4d8ca';
+import {models} from './catalog.js?v=38022ab4d8ca';
+import {commitShape} from './draw.js?v=38022ab4d8ca';
+import {exportAction} from './io.js?v=38022ab4d8ca';
+import {chart,tracking,overview} from './analysis.js?v=38022ab4d8ca';
+import {camera} from './capture.js?v=38022ab4d8ca';
+import {showHelp} from './help.js?v=38022ab4d8ca';
 
 const swatches=['#ff7f00','#ed3237','#fbdb34','#68c73e','#009999','#04c8ff','#2767ed','#ab56da','#ec3b93','#ffffff','#21252a'];
 const palette=color=>`<div class="swatches">${swatches.map(c=>`<button type="button" title="${c}" aria-label="${c}" data-color="${c}" style="background:${c}"></button>`).join('')}</div>`+field('color','Color',color,'color');

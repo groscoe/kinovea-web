@@ -1,6 +1,8 @@
 """Produce a static project site with no server-side dependencies."""
 from pathlib import Path
 import argparse
+import hashlib
+import re
 import shutil
 import subprocess
 
@@ -32,4 +34,20 @@ for pattern in ['dotnet.native.*.js','dotnet.runtime.*.js']:
     for old in target.glob(pattern):
         if not (framework/old.name).exists():
             old.unlink()
-print('Site ready in',out)
+
+# A new index must not start an older UI or Wasm assembly still in a phone's
+# HTTP cache. Version the complete module graph, including dynamic imports,
+# the decoder worker and CSS. Keep paths relative for GitHub project Pages.
+digest = hashlib.sha256()
+for folder in (root/'site', target):
+    for path in sorted(folder.rglob('*')):
+        if path.is_file() and not path.name.startswith('.'):
+            digest.update(path.relative_to(folder).as_posix().encode())
+            digest.update(path.read_bytes())
+version = digest.hexdigest()[:12]
+reference = re.compile(r"""(['"])(\.{1,2}/[\w./-]+\.(?:m?js|css))\1""")
+for path in (out/'index.html', out/'app.js', out/'decoder/worker.js', *(out/'lib').glob('*.js')):
+    source = path.read_text(encoding='utf-8')
+    stamped = reference.sub(r'\1\2?v=' + version + r'\1', source)
+    path.write_text(stamped, encoding='utf-8')
+print('Site ready in',out,'build',version)

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 export class SoftwareVideo {
     constructor(){
-        this.worker=new Worker(new URL('../decoder/worker.js',import.meta.url),{type:'module'});
+        this.worker=new Worker(new URL('../decoder/worker.js?v=38022ab4d8ca',import.meta.url),{type:'module'});
         this.worker.onmessage=({data})=>{
             if(data.error)this.finish(null,new Error(data.error));
             else this.finish(data.result);

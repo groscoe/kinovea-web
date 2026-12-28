@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
-import {dialog,toast,icon,$,$$,esc,options,report} from './ui.js';
-import {formatTime,download} from './core.js';
-import {getPNG} from './render.js';
-import {mimeForRecorder} from './video-export.js';
+import {dialog,toast,icon,$,$$,esc,options,report} from './ui.js?v=38022ab4d8ca';
+import {formatTime,download} from './core.js?v=38022ab4d8ca';
+import {getPNG} from './render.js?v=38022ab4d8ca';
+import {mimeForRecorder} from './video-export.js?v=38022ab4d8ca';
 
 // Request a camera only after the user explicitly starts the preview. Release
 // every track on close, device switch, and failed initialization.

@@ -2,6 +2,11 @@
 import { dotnet } from '../_framework/dotnet.js';
 export let E;
 export async function startCore() {
+    const version=new URL(import.meta.url).search;
+    if(version){
+        dotnet.withConfigSrc(new URL('../_framework/blazor.boot.json'+version,import.meta.url).href)
+            .withResourceLoader((type,name,url)=>url.includes('?')?url:url+version);
+    }
     const runtime=await dotnet.create();
     ({Engine:E}=await runtime.getAssemblyExports(runtime.getConfig().mainAssemblyName));
     // The signed result of the angle in the original Kinovea 0.8.16 fixture.

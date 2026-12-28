@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // KVA is a video sidecar. The native payload is readable independently of the
 // optional KinoveaWeb section, which preserves editor details for web round trips.
-import {E,uid,short,at,copy,clamp,near,formatTime,suggestName} from './core.js';
-import {fresh,make,positions,toolTypes,matrix,addSample,angleTools,isModel,units,defaultShow,title,quads,counters} from './model.js';
-import {models,standard} from './catalog.js';
+import {E,uid,short,at,copy,clamp,near,formatTime,suggestName} from './core.js?v=38022ab4d8ca';
+import {fresh,make,positions,toolTypes,matrix,addSample,angleTools,isModel,units,defaultShow,title,quads,counters} from './model.js?v=38022ab4d8ca';
+import {models,standard} from './catalog.js?v=38022ab4d8ca';
 
 const xml=new XMLSerializer();
 const get=(node,name,def='')=>node?.querySelector(name)?.textContent??def;

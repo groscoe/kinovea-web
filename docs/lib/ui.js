@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
-import {desktop} from './catalog.js';
-import {symbols} from './icons.js';
-import {clamp} from './core.js';
+import {desktop} from './catalog.js?v=38022ab4d8ca';
+import {symbols} from './icons.js?v=38022ab4d8ca';
+import {clamp} from './core.js?v=38022ab4d8ca';
 export const $=(q,r=document)=>r.querySelector(q);
 export const $$=(q,r=document)=>Array.from(r.querySelectorAll(q));
 export const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -38,7 +38,12 @@ export function menuHide(){
 }
 export function menu(anchor,items,callback,{x,y,above=false}={}){
     const menu=$('#menu'); const old=menu.anchor;
-    if(!menu.hidden&&anchor&&anchor===old){menuHide();return;}
+    if(!menu.hidden&&anchor&&anchor===old){
+        // A long press may reach us as both a timer and a native context
+        // event. Opening a tool list twice must leave the same list open.
+        if(!anchor.matches('button.sub'))menuHide();
+        return;
+    }
     menuHide();
     menu.anchor=anchor;
     menu.innerHTML=items.filter(Boolean).map(i=>{
@@ -51,6 +56,7 @@ export function menu(anchor,items,callback,{x,y,above=false}={}){
     menu.scrollTop=0;
     const tip=$('#touch-tooltip');if(tip)tip.hidden=true;
     anchor?.setAttribute('aria-expanded','true');
+    anchor?.closest('.tool-group')?.querySelector('.tool-options')?.setAttribute('aria-expanded','true');
     const r=anchor?.getBoundingClientRect();
     if(anchor&&above&&r.top>155&&menu.offsetHeight>r.top-12&&r.top>innerHeight-r.bottom)
         menu.style.maxHeight=(r.top-12)+'px';
@@ -63,7 +69,8 @@ export function menu(anchor,items,callback,{x,y,above=false}={}){
 }
 document.addEventListener('pointerdown',e=>{
     const menu=$('#menu');
-    if(menu&&!menu.hidden&&!menu.contains(e.target)&&!menu.anchor?.contains(e.target)){
+    const anchor=menu?.anchor?.closest('.tool-group')||menu?.anchor;
+    if(menu&&!menu.hidden&&!menu.contains(e.target)&&!anchor?.contains(e.target)){
         menuHide();
         if(e.pointerType==='touch'&&e.target.matches('.scene')){
             e.preventDefault();e.stopImmediatePropagation();

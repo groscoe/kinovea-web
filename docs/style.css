@@ -76,6 +76,8 @@ h2{font-size:15px}h3{font-size:13px}h4{font-size:12px}
 .drawbar{min-height:38px;padding:3px 7px;gap:1px;border-bottom:1px solid var(--border);background:#fcfdfe}
 .drawbar button{width:32px;height:30px;position:relative;padding:4px}
 .drawbar .native{height:19px;width:19px}
+.tool-group{display:inline-flex;flex:none;align-items:center}
+.drawbar .tool-options{display:none}
 .drawbar .sub::before{content:"";position:absolute;left:1px;top:1px;border-left:5px solid #657480;border-bottom:5px solid transparent}
 .drawbar .style-btn:after{content:'';position:absolute;bottom:1px;height:3px;width:17px;background:var(--paint,#f98928)}
 .workrow{display:grid;grid-template-columns:154px minmax(0,1fr);grid-template-rows:26px 18px;align-items:center;padding:3px 13px 4px 8px}
@@ -279,14 +281,19 @@ button:not(.handle){touch-action:manipulation}
 #touch-tooltip{position:fixed;z-index:96;max-width:min(290px,calc(100vw - 16px));padding:7px 12px;color:#fff;background:#112735f5;box-shadow:0 2px 9px #08141e36;border-radius:6px;font:600 13px/1.4 system-ui,sans-serif;text-align:center;pointer-events:none;overflow-wrap:anywhere}
 #touch-tooltip small{display:block;color:#d6e7ee;font-size:11.5px;font-weight:400}
 body:has(dialog[open],#menu:not([hidden])) #touch-tooltip{display:none}
-@media (pointer:coarse){
+@media (any-pointer:coarse),(max-width:960px){
   #menu{min-width:min(228px,calc(100vw - 10px));overscroll-behavior:contain;scrollbar-width:thin}
   #menu button{min-height:43px;padding-inline:9px;font-size:14px}
   #menu kbd{display:none}
   #menu button i{width:23px}
   #menu .native,#menu .icon{width:18px;height:18px}
   .drawbar button{width:39px;min-width:39px;height:38px}
-  .drawbar .sub::before{border-left-width:7px;border-bottom-width:7px}
+  .drawbar .sub::before{display:none}
+  .drawbar .tool-group{margin-right:2px;border-radius:4px;background:#eef3f6}
+  .drawbar .tool-group .sub{border-radius:4px 0 0 4px;min-width:36px;width:36px}
+  .drawbar .tool-options{display:inline-flex;width:26px;min-width:26px;padding:0;border-radius:0 4px 4px 0;border-left:1px solid #d3dfe5;color:#345268}
+  .drawbar .tool-options .icon{height:17px;width:17px;stroke-width:2.3}
+  .drawbar .tool-options[aria-expanded=true] .icon{transform:rotate(180deg)}
   .drawbar{min-height:45px;padding-inline:4px}
   .drawbar .native{width:21px;height:21px}
   .drawbar,#mainbar,.joint-actions,.transport{overscroll-behavior-x:contain}

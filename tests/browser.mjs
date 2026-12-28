@@ -14,6 +14,10 @@ const browser=await chromium.launch({headless:true,...(process.env.CHROME_PATH?{
 const errors=[],external=[];
 const ctx=await browser.newContext({viewport:{width:1440,height:900},acceptDownloads:true});
 const page=await ctx.newPage();page.setDefaultTimeout(7000);
+await page.addInitScript(()=>{
+    window.moduleFor=name=>import(new URL(name,document.baseURI).href+
+        new URL(document.querySelector('script[type=module]').src).search);
+});
 page.on('console',msg=>{if(msg.type()==='error')errors.push(msg.text())});
 page.on('pageerror',err=>{errors.push(String(err.stack||err));console.error(err.message)});
 page.on('request',req=>{const u=new URL(req.url()); if(!['blob:','data:'].includes(u.protocol)&&u.origin!==new URL(base).origin)external.push(u.origin)});
@@ -51,7 +55,7 @@ try {
     assert.equal(await text(first+' .quality'),'Indexed');
     await page.screenshot({path:join(out,'desktop.png')});
     const result=await page.evaluate(async()=>{
-        const {E}=await import('./lib/core.js'),{frame}=await import('./lib/media.js');
+        const {E}=await window.moduleFor('./lib/core.js'),{frame}=await window.moduleFor('./lib/media.js');
         const plane=[10,10,140,15,107,96,19,93],m=E.Plane(plane,10,5);
         const q=E.Project(plane,m),back=E.Project(q,E.Inverse(m));
         const samples=E.Trajectory([0,0,0,1,3,4,2,6,8],E.Scale([0,0,100,0],1,0,0,0),0,8,false);
@@ -93,7 +97,7 @@ try {
     assert.match(kva.bytes.toString(),/<CalibrationLine>/);
     assert.match(kva.bytes.toString(),/<TrackPointList Count="300"/);
     const native=await page.evaluate(async text=>{
-        const {readKva,writeKva}=await import('./lib/kva.js');
+        const {readKva,writeKva}=await window.moduleFor('./lib/kva.js');
         const meta={w:1280,h:720,duration:5,name:'Pedal stroke.mp4',count:300,fps:60,timescale:15360};
         const d=readKva(text,meta,false),d2=readKva(writeKva(d,false),meta,false);
         return [d.shapes.length,d2.shapes.length,d2.shapes[0].samples.length,d2.cal.length];
@@ -107,7 +111,7 @@ try {
     for(const name of ['simple','minimal','complete']){
         const source=await readFile(join(root,'tests/fixtures/'+name+'.kva'),'utf-8');
         legacy.push(await page.evaluate(async text=>{
-            const {readKva,writeKva}=await import('./lib/kva.js');
+            const {readKva,writeKva}=await window.moduleFor('./lib/kva.js');
             const meta={w:848,h:480,duration:15,fps:60,count:900,name:'fixture.mp4'};
             const d=readKva(text,meta),round=readKva(writeKva(d,false),meta,false);
             return [round.keys.length,round.shapes.length,round.shapes.reduce((n,s)=>n+s.samples.length,0)];
@@ -173,7 +177,7 @@ try {
     await frames(61);
     const tracked=await download(()=>cmd('save','#mainbar'),'tracked.kva');
     const quality=await page.evaluate(async xml=>{
-        const {cycle}=await import('./lib/demo.js');
+        const {cycle}=await window.moduleFor('./lib/demo.js');
         const doc=JSON.parse(new DOMParser().parseFromString(xml,'application/xml').querySelector('KinoveaWeb').textContent);
         const points=doc.shapes.find(x=>x.type==='Track').samples;
         const errors=points.map(({p},i)=>Math.hypot(p[0]-cycle[i%60][0],p[1]-cycle[i%60][1]));
@@ -193,7 +197,7 @@ try {
     assert.equal(await text(first+' .quality'),'Indexed');
     await move(60);await move(13);await move(1);
     const accuracy=await page.evaluate(async bytes=>{
-        const {Media}=await import('./lib/media.js');
+        const {Media}=await window.moduleFor('./lib/media.js');
         const m=new Media(1);const failed=[];
         try{
             await m.open(new File([new Uint8Array(bytes)],'index-test.mp4',{type:'video/mp4'}));
@@ -244,7 +248,7 @@ try {
     const aviFrame=await download(()=>cmd('png',first),'avi.png');
     assert.equal(aviFrame.bytes.readUInt32BE(16),192);
     const sw=await page.evaluate(async bytes=>{
-        const {SoftwareVideo}=await import('./lib/software.js'),m=new SoftwareVideo(),errors=[];
+        const {SoftwareVideo}=await window.moduleFor('./lib/software.js'),m=new SoftwareVideo(),errors=[];
         try{
             const info=await m.open(new File([new Uint8Array(bytes)],'variable.mp4'),1920,true);
             const order=[...Array.from({length:60},(_,i)=>i),59,0,33,16,32,14,56,1,19,39,5,48,12,0];

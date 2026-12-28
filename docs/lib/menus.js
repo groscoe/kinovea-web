@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
-import {btn,menu,$,icon} from './ui.js';
-import {title,groups,trackable,modes,quads,angleTools} from './model.js';
-import {barTool,toolIcon} from './layout.js';
+import {btn,menu,$,icon} from './ui.js?v=38022ab4d8ca';
+import {title,groups,trackable,modes,quads,angleTools} from './model.js?v=38022ab4d8ca';
+import {barTool,toolIcon} from './layout.js?v=38022ab4d8ca';
 
 export const menuNames=['File','Edit','View','Image','Video','Tools','Options','Help'];
 export function entries(a,d,which){
@@ -75,6 +75,7 @@ export function context(a,d,e,hit,p){
 export function subtools(d,b){
     const i=Number(b.dataset.group),g=groups[i];if(!g||g.length<=1)return;
     menu(b,g.map(t=>[t,title(t),toolIcon(t),'',false,d.tool===t]),type=>{
-        b.outerHTML=barTool(type,i,true);d.setTool(type);
+        const group=b.closest('.tool-group')||b;
+        group.outerHTML=barTool(type,i,true);d.setTool(type);
     },{above:true});
 }
