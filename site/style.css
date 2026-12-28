@@ -238,6 +238,11 @@ dialog .help{font-size:12px;color:var(--sub)}
 .deck-info .quality{font-size:10px;min-height:24px}
 .deck-info .file-title{flex:0 1 auto}
 @media(max-width:385px){.deck-info .dimensions{display:none}}
+@media(max-width:360px){
+  #menubar button{padding-inline:4px}
+  #menubar .menu-set{flex:1;justify-content:space-between}
+  .time-fields .speed-label{display:none}
+}
 .wz-caption{gap:10px;font-size:10px}.wz-caption span:first-child{width:auto}.wz-caption span:last-child{display:none}
 .workrow{grid-template-columns:132px minmax(0,1fr);padding:1px 11px 2px 4px}.wz-tools{gap:0}
 .drawbar{padding-inline:3px;min-height:36px}
@@ -283,7 +288,9 @@ button:not(.handle){touch-action:manipulation}
 body:has(dialog[open])>#touch-tooltip,body:has(#menu:not([hidden])) #touch-tooltip{display:none}
 @media (any-pointer:coarse),(max-width:960px){
   #menu{min-width:min(228px,calc(100vw - 10px));overscroll-behavior:contain;scrollbar-width:thin}
-  #menu button{min-height:43px;padding-inline:9px;font-size:14px}
+  #menu button{min-height:43px;padding-inline:9px;font-size:14px;white-space:normal}
+  #menu button span{overflow-wrap:anywhere}
+  #menu button i{flex-shrink:0}
   #menu kbd{display:none}
   #menu button i{width:23px}
   #menu .native,#menu .icon{width:18px;height:18px}

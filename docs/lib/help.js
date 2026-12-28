@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-import {dialog,esc} from './ui.js?v=24656aab6ee1';
+import {dialog,esc} from './ui.js?v=b3f4bcc53804';
 const keys=[
     ['Open video / load annotations / save annotations','Ctrl+O / Ctrl+L / Ctrl+S'],
     ['Play or pause','Space'],['Previous or next frame','← / → or scroll wheel'],

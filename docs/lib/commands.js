@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
-import {E,at,points,clamp,copy,uid,formatTime,near,num,short} from './core.js?v=24656aab6ee1';
-import {dialog,field,choice,checkbox,options,toast,ask,esc,btn,icon,$,$$,menu} from './ui.js?v=24656aab6ee1';
+import {E,at,points,clamp,copy,uid,formatTime,near,num,short} from './core.js?v=b3f4bcc53804';
+import {dialog,field,choice,checkbox,options,toast,ask,esc,btn,icon,$,$$,menu} from './ui.js?v=b3f4bcc53804';
 import {fresh,timingFor,keyAt,addKey,positions,addSample,moveShape,opacity,trackable,angleTools,title,modes,make,newPoints,measure,
-    matrix,originOf,lineTurn,units,updateCal,displayTime,real,stopwatch,factor,shapeColor,isModel,counters} from './model.js?v=24656aab6ee1';
-import {models} from './catalog.js?v=24656aab6ee1';
-import {commitShape} from './draw.js?v=24656aab6ee1';
-import {exportAction} from './io.js?v=24656aab6ee1';
-import {chart,tracking,overview} from './analysis.js?v=24656aab6ee1';
-import {camera} from './capture.js?v=24656aab6ee1';
-import {showHelp} from './help.js?v=24656aab6ee1';
-import {kinogram} from './kinogram.js?v=24656aab6ee1';
+    matrix,originOf,lineTurn,units,updateCal,displayTime,real,stopwatch,factor,shapeColor,isModel,counters} from './model.js?v=b3f4bcc53804';
+import {models} from './catalog.js?v=b3f4bcc53804';
+import {commitShape} from './draw.js?v=b3f4bcc53804';
+import {exportAction} from './io.js?v=b3f4bcc53804';
+import {chart,tracking,overview} from './analysis.js?v=b3f4bcc53804';
+import {camera} from './capture.js?v=b3f4bcc53804';
+import {showHelp} from './help.js?v=b3f4bcc53804';
+import {kinogram} from './kinogram.js?v=b3f4bcc53804';
 
 const swatches=['#ff7f00','#ed3237','#fbdb34','#68c73e','#009999','#04c8ff','#2767ed','#ab56da','#ec3b93','#ffffff','#21252a'];
 const palette=color=>`<div class="swatches">${swatches.map(c=>`<button type="button" title="${c}" aria-label="${c}" data-color="${c}" style="background:${c}"></button>`).join('')}</div>`+field('color','Color',color,'color');

@@ -93,9 +93,22 @@ try{
     assert.ok(await tip.isHidden());assert.ok(await menu.isHidden());
     assert.equal(await tool('pointer').getAttribute('aria-pressed'),'true');
     console.log('PASS long press on the drawing, tap outside to dismiss and horizontal scroll cancellation');
-    // Landscape phone with browser chrome taking up some of the height.
+    // Narrow phones need to reach every top-level command. Rotate while
+    // the list is still open and ensure every item stays within reach.
+    await page.setViewportSize({width:327,height:610});
+    await page.waitForTimeout(200);
+    const narrowHelp=await q('#menubar [data-cmd="menu:Help"]').boundingBox();
+    const modelArrow=tool('Bikefit').locator('..').locator('button.tool-options');
+    await modelArrow.tap();
+    assert.ok(await menu.isVisible());
     await page.setViewportSize({width:823,height:331});
     await page.waitForTimeout(240);
+    const rotated=await menu.boundingBox();
+    assert.ok(rotated&&rotated.y>=0&&rotated.y+rotated.height<=331,'menu after rotation '+JSON.stringify(rotated));
+    assert.ok(narrowHelp.x+narrowHelp.width<=327,'Help menu fits without scrolling');
+    await q('#menu [data-item="Bikefit"]').tap();
+    assert.ok(await menu.isHidden());
+    console.log('PASS narrow navigation and live orientation change with a tool list open');
     const stage=await q('.scene').boundingBox();
     assert.ok(stage.height>=145,'usable landscape picture '+stage.height);
     await q('#menubar [data-cmd="menu:Video"]').tap();

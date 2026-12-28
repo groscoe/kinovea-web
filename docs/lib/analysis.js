@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
-import {E,uid,at,clamp,num,short,near,copy,download,suggestName,formatTime,pauseTick} from './core.js?v=24656aab6ee1';
-import {$,$$,dialog,field,choice,checkbox,options,toast,esc,btn,icon,report} from './ui.js?v=24656aab6ee1';
-import {angleSubjects,displayTime,positions,addSample,series,measure,title,factor,real,trackable,addKey} from './model.js?v=24656aab6ee1';
-import {models} from './catalog.js?v=24656aab6ee1';
-import {job,csv,tableRows} from './jobs.js?v=24656aab6ee1';
-import {renderFrame,outputSize} from './render.js?v=24656aab6ee1';
+import {E,uid,at,clamp,num,short,near,copy,download,suggestName,formatTime,pauseTick} from './core.js?v=b3f4bcc53804';
+import {$,$$,dialog,field,choice,checkbox,options,toast,esc,btn,icon,report} from './ui.js?v=b3f4bcc53804';
+import {angleSubjects,displayTime,positions,addSample,series,measure,title,factor,real,trackable,addKey} from './model.js?v=b3f4bcc53804';
+import {models} from './catalog.js?v=b3f4bcc53804';
+import {job,csv,tableRows} from './jobs.js?v=b3f4bcc53804';
+import {renderFrame,outputSize} from './render.js?v=b3f4bcc53804';
 
 function pointNames(s,derived=false) {
     const labels=models[s.type]?.names||({

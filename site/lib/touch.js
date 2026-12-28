@@ -116,11 +116,9 @@ export function bindControls(openTools){
     },true);
     window.addEventListener('keydown',()=>{blockUntil=0;hide()},true);
     window.addEventListener('blur',()=>{clear(active);active=null;hide()});
-    window.addEventListener('resize',()=>{
-        hide();
-        const m=$('#menu');
-        if(!m.hidden)clampToScreen(m,m.offsetLeft,m.offsetTop);
-    });
+    const resize=()=>{hide();$('#menu').reposition?.()};
+    window.addEventListener('resize',resize);
+    window.visualViewport?.addEventListener('resize',resize);
     document.addEventListener('scroll',e=>{
         if(tipAnchor&&e.target.contains?.(tipAnchor))hide();
     },true);

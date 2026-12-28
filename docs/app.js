@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0-only
-import {E,startCore,clamp,copy,near,short,uid} from './lib/core.js?v=24656aab6ee1';
-import {$,$$,attempt,report,toast,esc,btn,icon,menu,menuHide,ask} from './lib/ui.js?v=24656aab6ee1';
-import {Deck} from './lib/deck.js?v=24656aab6ee1';
-import {shellToolbar,panelLayout,syncLayout} from './lib/layout.js?v=24656aab6ee1';
-import {entries,menuNames,context,subtools} from './lib/menus.js?v=24656aab6ee1';
-import {demoFile,isVideo,isImage} from './lib/media.js?v=24656aab6ee1';
-import {title,factor,positions,opacity,measure,fresh} from './lib/model.js?v=24656aab6ee1';
-import {completeMany} from './lib/draw.js?v=24656aab6ee1';
-import {paint,viewport} from './lib/render.js?v=24656aab6ee1';
-import {updateSide,explorerView} from './lib/panel.js?v=24656aab6ee1';
-import {runAction,properties,calibrate} from './lib/commands.js?v=24656aab6ee1';
-import {loadFile} from './lib/io.js?v=24656aab6ee1';
-import {bindControls} from './lib/touch.js?v=24656aab6ee1';
+import {E,startCore,clamp,copy,near,short,uid} from './lib/core.js?v=b3f4bcc53804';
+import {$,$$,attempt,report,toast,esc,btn,icon,menu,menuHide,ask} from './lib/ui.js?v=b3f4bcc53804';
+import {Deck} from './lib/deck.js?v=b3f4bcc53804';
+import {shellToolbar,panelLayout,syncLayout} from './lib/layout.js?v=b3f4bcc53804';
+import {entries,menuNames,context,subtools} from './lib/menus.js?v=b3f4bcc53804';
+import {demoFile,isVideo,isImage} from './lib/media.js?v=b3f4bcc53804';
+import {title,factor,positions,opacity,measure,fresh} from './lib/model.js?v=b3f4bcc53804';
+import {completeMany} from './lib/draw.js?v=b3f4bcc53804';
+import {paint,viewport} from './lib/render.js?v=b3f4bcc53804';
+import {updateSide,explorerView} from './lib/panel.js?v=b3f4bcc53804';
+import {runAction,properties,calibrate} from './lib/commands.js?v=b3f4bcc53804';
+import {loadFile} from './lib/io.js?v=b3f4bcc53804';
+import {bindControls} from './lib/touch.js?v=b3f4bcc53804';
 
 class Workbench {
     constructor(){

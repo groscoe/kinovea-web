@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
-import {E,download,suggestName,pauseTick,short,clamp,near} from './core.js?v=24656aab6ee1';
-import {dialog,choice,field,checkbox,toast,esc} from './ui.js?v=24656aab6ee1';
-import {renderFrame,getPNG,outputSize} from './render.js?v=24656aab6ee1';
-import {job} from './jobs.js?v=24656aab6ee1';
+import {E,download,suggestName,pauseTick,short,clamp,near} from './core.js?v=b3f4bcc53804';
+import {dialog,choice,field,checkbox,toast,esc} from './ui.js?v=b3f4bcc53804';
+import {renderFrame,getPNG,outputSize} from './render.js?v=b3f4bcc53804';
+import {job} from './jobs.js?v=b3f4bcc53804';
 
 const activeKeys=d=>[...new Set(d.doc.keys.map(k=>d.media.frame(k.t)).filter(n=>n>=d.range[0]&&n<=d.range[1]))];
 const resolution=[[1280,'Up to 1280 px'],[1920,'Up to 1920 px'],[3840,'Up to 3840 px'],[720,'Up to 720 px']];
@@ -15,7 +15,7 @@ export async function exportImages(a,d){
         ok:'Export ZIP',validate:v=>v.mode==='keys'&&!keyFrames.length?'There are no key images in this zone.':''});
     if(!q)return;
     const frames=q.mode==='keys'?keyFrames.filter((n,i)=>!(i%+q.step)):Array.from({length:Math.ceil((r-l+1)/+q.step)},(_,i)=>l+i*(+q.step));
-    const {zipSync}=await import('../vendor/fflate.js?v=24656aab6ee1');
+    const {zipSync}=await import('../vendor/fflate.js?v=b3f4bcc53804');
     const original=d.media.n,size=outputSize(d.doc,+q.size),canvas=document.createElement('canvas'),name=suggestName(d.media.name),input={};
     await job(a,d,'Saving images',async task=>{
         let total=0;
@@ -76,7 +76,7 @@ async function createEncoder(canvas,fps){
         const config={codec,width,height,framerate:fps,bitrate,avc:{format:'avc'},latencyMode:'realtime'};
         try {
             if(!(await VideoEncoder.isConfigSupported(config)).supported)continue;
-            const {Muxer,ArrayBufferTarget}=await import('../vendor/mp4-muxer.mjs?v=24656aab6ee1');
+            const {Muxer,ArrayBufferTarget}=await import('../vendor/mp4-muxer.mjs?v=b3f4bcc53804');
             const target=new ArrayBufferTarget();
             const muxer=new Muxer({target,video:{codec:'avc',width,height,frameRate:fps},fastStart:'in-memory'});
             let error;

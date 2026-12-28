@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // Touchscreens don't expose native title tooltips. One gesture can also
 // generate both a long press and a contextmenu event on Android.
-import {$,clampToScreen} from './ui.js?v=24656aab6ee1';
+import {$,clampToScreen} from './ui.js?v=b3f4bcc53804';
 
 let blockUntil=0;
 export function heldPress(){
@@ -116,11 +116,9 @@ export function bindControls(openTools){
     },true);
     window.addEventListener('keydown',()=>{blockUntil=0;hide()},true);
     window.addEventListener('blur',()=>{clear(active);active=null;hide()});
-    window.addEventListener('resize',()=>{
-        hide();
-        const m=$('#menu');
-        if(!m.hidden)clampToScreen(m,m.offsetLeft,m.offsetTop);
-    });
+    const resize=()=>{hide();$('#menu').reposition?.()};
+    window.addEventListener('resize',resize);
+    window.visualViewport?.addEventListener('resize',resize);
     document.addEventListener('scroll',e=>{
         if(tipAnchor&&e.target.contains?.(tipAnchor))hide();
     },true);

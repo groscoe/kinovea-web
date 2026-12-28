@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
-import {standard,models,toolbar} from './catalog.js?v=24656aab6ee1';
-import {E,clamp,uid,near,at,points,num,formatTime} from './core.js?v=24656aab6ee1';
-import {cycle} from './demo.js?v=24656aab6ee1';
+import {standard,models,toolbar} from './catalog.js?v=b3f4bcc53804';
+import {E,clamp,uid,near,at,points,num,formatTime} from './core.js?v=b3f4bcc53804';
+import {cycle} from './demo.js?v=b3f4bcc53804';
 
 export const titles={
     pointer:'Move / select',key:'Add key image',notes:'Show key images',Label:'Text',NumberSequence:'Number sequence',

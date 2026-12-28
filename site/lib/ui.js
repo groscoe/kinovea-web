@@ -33,7 +33,7 @@ export function clampToScreen(el,x,y,gap=3){
 }
 export function menuHide(){
     const m=$('#menu');
-    m.hidden=true; m.replaceChildren();m.onclick=null;
+    m.hidden=true; m.replaceChildren();m.onclick=null;m.reposition=null;m.anchor=null;
     for(const b of $$('button[aria-expanded="true"]'))b.setAttribute('aria-expanded','false');
 }
 export function menu(anchor,items,callback,{x,y,above=false}={}){
@@ -57,12 +57,20 @@ export function menu(anchor,items,callback,{x,y,above=false}={}){
     const tip=$('#touch-tooltip');if(tip)tip.hidden=true;
     anchor?.setAttribute('aria-expanded','true');
     anchor?.closest('.tool-group')?.querySelector('.tool-options')?.setAttribute('aria-expanded','true');
-    const r=anchor?.getBoundingClientRect();
-    if(anchor&&above&&r.top>155&&menu.offsetHeight>r.top-12&&r.top>innerHeight-r.bottom)
-        menu.style.maxHeight=(r.top-12)+'px';
-    let xx=x??r.left,yy=y??(above?r.top-menu.offsetHeight-4:r.bottom+3);
-    if(anchor && above && yy<0 && innerHeight-r.bottom>r.top)yy=r.bottom+4;
-    clampToScreen(menu,xx,yy);
+    menu.reposition=()=>{
+        // Android can rotate or expand its browser chrome mid-gesture.
+        // Recompute the available space without replacing the menu items.
+        const vp=window.visualViewport,top=vp?.offsetTop||0,height=vp?.height||innerHeight;
+        const r=anchor?.getBoundingClientRect(),scroll=menu.scrollTop;
+        const before=r?r.top-top:0,after=r?top+height-r.bottom:0;
+        const fit=above&&before>155&&before>after?before-12:height-6;
+        menu.style.maxHeight=Math.max(32,fit)+'px';
+        menu.scrollTop=scroll;
+        let yy=y??(above?r.top-menu.offsetHeight-4:r.bottom+3);
+        if(anchor&&above&&yy<top&&after>before)yy=r.bottom+4;
+        clampToScreen(menu,x??r.left,yy);
+    };
+    menu.reposition();
     menu.onclick=attempt(e=>{const b=e.target.closest('[data-item]'); if(!b)return;
         menuHide();return callback(b.dataset.item);
     });
@@ -79,12 +87,22 @@ document.addEventListener('pointerdown',e=>{
 },true);
 document.addEventListener('keydown',e=>{
     const m=$('#menu'); if(!m||m.hidden)return;
-    if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();menuHide();return;}
-    const buttons=$$('button:not(:disabled)',m);
-    if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+    if(e.key==='Escape'||e.key==='Tab'){
+        const anchor=m.anchor;
+        if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();}
+        menuHide();anchor?.focus({preventScroll:true});return;
+    }
+    if(m.contains(e.target)&&(e.key==='Enter'||e.key===' ')){
+        // Let the native button click run without also starting playback.
+        e.stopImmediatePropagation();return;
+    }
+    if(['ArrowDown','ArrowUp','Home','End'].includes(e.key)){
         e.preventDefault();e.stopImmediatePropagation();
+        const buttons=$$('button:not(:disabled)',m);
         const i=buttons.indexOf(document.activeElement);
-        buttons[(i+(e.key==='ArrowUp'?-1:1)+buttons.length)%buttons.length]?.focus();
+        const next=e.key==='Home'?0:e.key==='End'?buttons.length-1:
+            e.key==='ArrowUp'?(i<=0?buttons.length-1:i-1):(i+1)%buttons.length;
+        buttons[next]?.focus();
     }
 },true);
 

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // Rendering uses CSS pixels. Matrix inversion maps interactions back to the
 // original footage, even when the image is rotated, mirrored, or letterboxed.
-import {E,at,points,clamp,num,short,formatTime} from './core.js?v=24656aab6ee1';
-import {models} from './catalog.js?v=24656aab6ee1';
-import {measure,opacity,matrix,positions,quads,isModel,angleTools,real,modelCenter,cameraOffset} from './model.js?v=24656aab6ee1';
+import {E,at,points,clamp,num,short,formatTime} from './core.js?v=b3f4bcc53804';
+import {models} from './catalog.js?v=b3f4bcc53804';
+import {measure,opacity,matrix,positions,quads,isModel,angleTools,real,modelCenter,cameraOffset} from './model.js?v=b3f4bcc53804';
 
 export function viewport(w,h,d,zoom=1,dx=0,dy=0,t=0){
     const {w:iw,h:ih}=d.video,{rotation,mirror,aspect}=d.view;
