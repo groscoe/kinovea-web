@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
-import {btn,menu,$,icon} from './ui.js?v=b3f4bcc53804';
-import {title,groups,trackable,modes,quads,angleTools} from './model.js?v=b3f4bcc53804';
-import {barTool,toolIcon} from './layout.js?v=b3f4bcc53804';
+import {btn,menu,$,icon} from './ui.js?v=070341bac533';
+import {title,groups,trackable,modes,quads,angleTools} from './model.js?v=070341bac533';
+import {barTool,toolIcon} from './layout.js?v=070341bac533';
 
 export const menuNames=['File','Edit','View','Image','Video','Tools','Options','Help'];
 export function entries(a,d,which){
@@ -66,8 +66,10 @@ export function context(a,d,e,hit,p){
         ['always','Always visible','eye','',false,s.scope==='all'],['lock-shape','Lock drawing','lock','',false,s.locked],'-',
         s.type==='Line'&&['calibrate','Calibrate measure…','ruler'],
         ['Plane','Grid','Rectangle'].includes(s.type)&&['calibrate','Calibrate plane…','Plane'],
-        trackable(s.type)&&['track-selected',s.type==='Track'?'Track path…':'Track drawing…','track','',d.media.image],
-        ['track-path','Track path','crosshair','',d.media.image],['frame-point','Add position at this frame','pin'],
+        trackable(s.type)&&['track-selected',s.type==='Track'?'Track this point…':'Track drawing…','track','',d.media.image||s.locked],
+        ['Track','CrossMark'].includes(s.type)&&['manual-track','Mark manually','pin','',d.media.image||s.locked],
+        ['track-path','New track here…','crosshair','',d.media.image],['frame-point','Add position at this frame','pin','',s.locked],
+        s.samples.length>1&&['trim-track','Delete end of track…','trash-2','',s.locked||d.t>=s.samples.at(-1).t],
         s.samples.length>1&&[angleTools.includes(s.type)?'angular':'linear','Kinematics…','activity'],
         s.type==='Track'&&s.samples.length>1&&['stabilize-track','Stabilize on this track','crosshair','',false,d.doc.stabilization===s.id],
         s.type==='Counter'&&['chrono','Count event','Counter','F5'],s.type==='Cadence'&&['cadence','Mark beat','activity','F7'],

@@ -49,8 +49,16 @@ export function deckLayout(slot){
         ${btn('panel','Show or hide side panel','panel-right')}
         ${btn('close','Close video (Ctrl+F4)','x')}
     </div>
+    <div class="deck-info track-strip" hidden>
+        <strong class="track-status" role="status"></strong>
+        ${btn('track-selected','Track the selected point…','track','Track…','primary')}
+        ${btn('manual-track','Mark a point on each frame','pin','Manual')}
+        ${btn('linear','Linear kinematics…','chart-spline')}
+        ${btn('track-done','Finish tracking','check','Done')}
+    </div>
     <div class="image-viewport" tabindex="0" aria-label="Playback screen ${id}. Right-click for measurements and tracking.">
         <canvas class="scene" aria-label="Video and annotations"></canvas>
+        <canvas class="track-loupe" width="264" height="264" aria-hidden="true" hidden></canvas>
         <div class="empty">
           <div>${icon('film')}<h2>Playback screen ${id}</h2><p>Drop a video or image here</p>
           <div class="button-row">${btn('open','Open video…','folder','Open video','primary')}${btn('demo','Load sample video','bike','Sample')}</div></div>

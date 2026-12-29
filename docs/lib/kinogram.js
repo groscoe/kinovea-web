@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // Kinograms summarize a sequence of poses in one image. Preview tiles keep
 // reduced frames only. Re-decode each frame for export at the chosen size.
-import {E,clamp,download,pauseTick,suggestName} from './core.js?v=b3f4bcc53804';
-import {dialog,choice,checkbox,field,$,$$,icon,toast} from './ui.js?v=b3f4bcc53804';
-import {displayTime} from './model.js?v=b3f4bcc53804';
-import {renderFrame,getPNG,outputSize} from './render.js?v=b3f4bcc53804';
-import {job} from './jobs.js?v=b3f4bcc53804';
+import {E,clamp,download,pauseTick,suggestName} from './core.js?v=070341bac533';
+import {dialog,choice,checkbox,field,$,$$,icon,toast} from './ui.js?v=070341bac533';
+import {displayTime} from './model.js?v=070341bac533';
+import {renderFrame,getPNG,outputSize} from './render.js?v=070341bac533';
+import {job} from './jobs.js?v=070341bac533';
 
 const optionsFor=(q,size)=>({size,timecode:false,hidden:!q.draw,handles:false});
 const image=()=>document.createElement('canvas');

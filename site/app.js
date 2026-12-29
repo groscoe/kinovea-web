@@ -50,14 +50,15 @@ class Workbench {
         let msg='Open a video or drop it onto a playback screen.';
         if(d.ready){
             const touch=navigator.maxTouchPoints>0;
-            const hint=touch?(d.many?'Tap to add points. Hold to finish.':
+            const hint=d.manual?'Mark the point to advance one frame. Done ends manual tracking.':
+            d.tool==='Track'?'Place a point on a distinct feature to track it.':
+            touch?(d.many?'Tap to add points. Hold to finish.':
                 d.tool==='pointer'?'Drag handles. Hold for options. Pinch to zoom.':
                 d.tool==='Calibration'?'Drag along an object of known length.':
                 d.tool==='Plane'?'Place the corners, then hold to calibrate.':
                 d.tool==='Angle'?'Tap the vertex, then drag either end.':'Tap or drag to place. Select the hand to move.'):
             d.many?'Click to add points. Press Enter or double-click to finish.':
             d.tool==='pointer'?'Drag a handle to adjust a drawing. Right-click for options.':
-            d.tool==='Track'?'Click a point to start a trajectory.':
             d.tool==='Calibration'?'Drag along an object of known length.':
             d.tool==='Plane'?'Drag a plane, adjust its corners, then right-click to calibrate.':
             d.tool==='Angle'?'Click the vertex, then drag either end of the angle.':'Click or drag to place the tool. Esc returns to the pointer.';
@@ -170,6 +171,7 @@ class Workbench {
             return subtools(d,anchor);
         }
         if(cmd.startsWith('tool:')){
+            if(cmd==='tool:Track'&&matchMedia('(max-width:960px)').matches)this.sidebar.hidden=this.explorer.hidden=true;
             if(!d.ready)return;menuHide();this.pauseGroup(d);d.setTool(cmd.slice(5));return;
         }
         if(cmd==='panel'){this.panel();return;}

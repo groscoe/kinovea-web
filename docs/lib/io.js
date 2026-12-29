@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
-import {E,clamp,copy,download,num,short,near,suggestName,at,formatTime,uid} from './core.js?v=b3f4bcc53804';
-import {btn,dialog,field,choice,checkbox,options,$,$$,esc,toast,ask} from './ui.js?v=b3f4bcc53804';
-import {demoFile,isImage,isVideo} from './media.js?v=b3f4bcc53804';
-import {renderFrame,getPNG,outputSize} from './render.js?v=b3f4bcc53804';
-import {readKva,writeKva,checkedDocument} from './kva.js?v=b3f4bcc53804';
-import {job,tableRows,csv} from './jobs.js?v=b3f4bcc53804';
-import {make,fresh,timingFor,positions,angleSubjects,series,addKey,addSample,real,measure,matrix,factor,title} from './model.js?v=b3f4bcc53804';
-import {exportImages,exportMovie,comparison} from './video-export.js?v=b3f4bcc53804';
-import {models} from './catalog.js?v=b3f4bcc53804';
+import {E,clamp,copy,download,num,short,near,suggestName,at,formatTime,uid} from './core.js?v=070341bac533';
+import {btn,dialog,field,choice,checkbox,options,$,$$,esc,toast,ask} from './ui.js?v=070341bac533';
+import {demoFile,isImage,isVideo} from './media.js?v=070341bac533';
+import {renderFrame,getPNG,outputSize} from './render.js?v=070341bac533';
+import {readKva,writeKva,checkedDocument} from './kva.js?v=070341bac533';
+import {job,tableRows,csv} from './jobs.js?v=070341bac533';
+import {make,fresh,timingFor,positions,angleSubjects,series,addKey,addSample,real,measure,matrix,factor,title} from './model.js?v=070341bac533';
+import {exportImages,exportMovie,comparison} from './video-export.js?v=070341bac533';
+import {models} from './catalog.js?v=070341bac533';
 
 const fileStem=name=>suggestName(name).toLowerCase();
 const projectName='Kinovea Web workspace';

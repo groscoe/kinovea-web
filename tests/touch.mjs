@@ -127,5 +127,55 @@ try{
     assert.equal(await tool('OpenPoseBody25').getAttribute('aria-pressed'),'true');
     if(process.env.TEST_OUTPUT)await page.screenshot({path:process.env.TEST_OUTPUT+'/landscape.png'});
     console.log('PASS landscape menus, scroll to final model and select on short screens');
+    // Android may issue a click over whichever control appeared under the
+    // finger between pointerup and click. One tap must open only setup.
+    await page.setViewportSize({width:393,height:815});
+    await page.reload({waitUntil:'domcontentloaded'});
+    await q('#startup').waitFor({state:'hidden',timeout:45000});
+    const location=async(x,y)=>{
+        const r=await scene.boundingBox(),scale=Math.min(r.width/1280,r.height/720);
+        return [r.x+r.width/2+(x-640)*scale,r.y+r.height/2+(y-360)*scale];
+    };
+    const tapPoint=async(x,y)=>page.touchscreen.tap(...await location(x,y));
+    const frame=n=>page.waitForFunction(n=>document.querySelector('.frame-counter').textContent===n+' / 300',n);
+    await tool('Track').tap();
+    const [px,py]=await location(604,346);
+    await finger('touchStart',px-13,py+6);
+    await finger('touchMove',px,py);
+    const loupe=q('.track-loupe');
+    assert.ok(await loupe.isVisible());
+    const lens=await loupe.boundingBox();
+    assert.ok(px<lens.x||px>lens.x+lens.width);
+    await page.waitForTimeout(540);
+    await scene.dispatchEvent('contextmenu',{pointerType:'touch',clientX:px,clientY:py,button:2});
+    assert.ok(await menu.isHidden());
+    await finger('touchEnd');
+    await q('dialog .track-preview').waitFor();
+    assert.ok(await loupe.isHidden());
+    assert.equal(await q('dialog h2').innerText(),'Track path');
+    assert.ok(await q('#sidepanel').isHidden());
+    assert.equal(await q('dialog [name=method]').inputValue(),'auto');
+    await q('dialog [name=count]').fill('6');await q('dialog button.primary').tap();
+    await frame(7);await q('#progress').waitFor({state:'hidden'});
+    assert.ok(await q('#sidepanel').isHidden());
+    const strip=q('.track-strip');
+    assert.ok(await strip.isVisible());
+    await strip.locator('[data-cmd="manual-track"]').tap();
+    await tapPoint(523,360);await frame(8);
+    await tapPoint(512,365);await frame(9);
+    await strip.locator('[data-cmd="track-done"]').tap();
+    await q('.deck [data-cmd="panel:tracks"]').tap();
+    await q('#sidepanel [data-cmd="tool:Track"]').tap();
+    assert.ok(await q('#sidepanel').isHidden());
+    await tapPoint(578,600);await q('dialog .track-preview').waitFor();
+    assert.equal(await q('dialog h2').innerText(),'Track path');
+    assert.ok(await q('#sidepanel').isHidden());
+    await page.setViewportSize({width:823,height:331});
+    await page.waitForTimeout(150);
+    const start=await q('dialog button.primary').boundingBox();
+    assert.ok(start.y+start.height<=331,'start tracking visible in landscape');
+    await q('dialog .cancel').tap();
+    assert.ok(await q('#sidepanel').isHidden());
+    console.log('PASS touch tracking, automatic and manual positions, no click-through or obstructing panel');
     assert.deepEqual(errors,[]);
 }finally{await browser.close()}

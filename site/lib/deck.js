@@ -2,10 +2,11 @@
 import {E,clamp,copy,num,short,formatTime,near} from './core.js';
 import {Media} from './media.js';
 import {deckLayout} from './layout.js';
-import {viewport,setup,paint} from './render.js';
+import {viewport,setup,paint,showPointLoupe} from './render.js';
 import {fresh,sampleAnalysis,bounds,addKey,keyAt,displayTime,factor,opacity,title} from './model.js';
 import {$,$$,attempt,icon,toast,report} from './ui.js';
 import {bindDrawing} from './draw.js';
+import {updateTrackBar} from './tracking.js';
 
 export class Deck {
     constructor(app,slot){
@@ -100,10 +101,12 @@ export class Deck {
         }finally{this.loading=false;this.message('');this.refresh();}
     }
     setDocument(doc,dirty=false){
+        this.manual=this.pendingTrack=this.currentHandle=null;
         this.doc=doc;this.dirty=dirty;this.selected=null;this.clearDraft();
         this.undoStack=[];this.redoStack=[];this.refresh();
     }
     close(){
+        this.manual=this.pendingTrack=this.currentHandle=null;
         this.pause();this.media.close();this.media.video.classList.remove('video-layer');this.media.video.removeAttribute('style');this.doc=null;this.selected=null;this.dirty=false;
         this.clearDraft();this.undoStack=[];this.redoStack=[];this.refresh();
     }
@@ -117,15 +120,20 @@ export class Deck {
     async restore(redo=false){
         const from=redo?this.redoStack:this.undoStack, to=redo?this.undoStack:this.redoStack;
         if(!from.length)return;
-        this.pause();this.clearDraft();
+        this.pause();this.clearDraft();this.manual=this.pendingTrack=this.currentHandle=null;
         const entry=from.pop();
         to.push({doc:this.doc,selected:this.selected,n:this.media.n,dirty:this.dirty});
         this.doc=entry.doc;this.selected=entry.selected;this.dirty=entry.dirty;
         this.media.setFPS(this.doc.video.fps);this.refresh();await this.seek(entry.n);
     }
-    select(id){this.selected=id;this.paint();this.app.updatePanel()}
+    select(id){
+        if(this.selected!==id){this.currentHandle=null;this.manual=null;}
+        this.selected=id;updateTrackBar(this);this.paint();this.app.updatePanel();this.app.status();
+    }
     setTool(type){
+        this.manual=null;
         this.clearDraft();this.tool=type;this.hover=null;
+        updateTrackBar(this);
         for(const b of $$('.tool',this.root))b.setAttribute('aria-pressed',String(b.dataset.cmd==='tool:'+type));
         this.canvas.style.cursor=type==='pointer'?'grab':'crosshair';
         this.app.status();this.paint();
@@ -159,8 +167,10 @@ export class Deck {
             draft:this.draft,selected:this.selected,hover:this.hover,handles:!this.playing&&!this.hideHandles,
             hidden:this.hideDrawings,timecode:this.app.timecode
         });
+        showPointLoupe(this);
     }
     refresh(){
+        updateTrackBar(this);
         this.q('.empty').hidden=!!this.ready;
         this.q('.deck-controls').classList.toggle('disabled',!this.ready);
         this.q('.file').textContent=this.ready?this.media.name:'Playback screen';
@@ -213,6 +223,7 @@ export class Deck {
     }
     updatePosition(notify=true){
         if(!this.ready)return;
+        updateTrackBar(this);
         const m=this.media;
         this.slider.value=m.n;
         this.q('.current strong').textContent=displayTime(this.doc,this.t,this.app.timeFormat);
@@ -293,6 +304,7 @@ export class Deck {
     }
     async play(onFinish){
         if(!this.ready||this.media.image||this.playing)return;
+        if(this.manual){this.manual=null;updateTrackBar(this);this.app.status();}
         if(!this.speed)this.setSpeed(100);
         const [l,r]=this.range;if(l===r)return;
         const m=this.media,ticket=++this.run;

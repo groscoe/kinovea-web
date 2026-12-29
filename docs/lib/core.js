@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-import { dotnet } from '../_framework/dotnet.js?v=b3f4bcc53804';
+import { dotnet } from '../_framework/dotnet.js?v=070341bac533';
 export let E;
 export async function startCore() {
     const version=new URL(import.meta.url).search;

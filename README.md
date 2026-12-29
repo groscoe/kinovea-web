@@ -12,9 +12,19 @@ An independent, browser-based port of the Kinovea motion analysis workflow. The 
 2. Play with **Space**, step with the arrow keys or wheel, set the working zone with **I** and **O**, and use **Home** and **End** to jump to its limits.
 3. Add key images with **Insert** or **K**. Write comments in the side panel. Right-click a tool with a triangle for its variants. On a phone, tap the arrow beside a tool or hold its icon, lift your finger and tap an option. Swipe the toolbar to reach more groups. Tap an icon for its name or hold a single-action button to see its label without activating it.
 4. Draw a line across a known distance and right-click it to **Calibrate measure**. For a planar scene, position and calibrate the four corners of the perspective grid. Only measure in the calibrated plane.
-5. Use **A** to position an angle. Drag the handles, then right-click the drawing to configure it or track it. For a single moving feature, right-click the video and choose **Track path**. Check the result frame by frame and correct any drift. Under **Tools**, inspect linear or angular kinematics and export the data.
+5. Use **A** to position an angle. Drag the handles, then right-click the drawing to configure it or track it. To track a single feature, choose **Tools → Track path** or press **R**, then place a point. Under **Tools**, inspect linear or angular kinematics and export the data.
 6. For a comparison, use **View → Two playback screens**. Align two events, synchronize, step together, and try the overlay with **F9**.
 7. Save annotations with **Ctrl+S** or **⌘S**. Keep the original clip. A KVA file contains the analysis, and **Save web project** stores both screens and their relationship. Reopen a project with its original media. Use **Help → Keyboard shortcuts** for the full list.
+
+## Track a point
+
+1. Pause at the start of the movement. Choose **Tools → Track path** and place the crosshair on a distinct feature, such as a contrasting mark on a shoe. You can also right-click or hold a spot in the video and choose **Track path**. For an existing marker or joint, right-click or hold its handle and choose **Track drawing**.
+2. On a touchscreen, keep your finger down and drag to position the point using the magnifier. Tap inside the preview to fine-tune it. On a keyboard, focus the preview and use the arrow keys.
+3. Choose **Automatic**, set the direction and number of frames, and select **Start tracking**. If the feature moves quickly, you can increase the search radius under **Matching settings**. Review the result even if tracking reaches the end. A similar-looking feature can produce a strong match.
+4. If a match fails, the player shows the missed frame. Place the point on the feature and choose **Resume**. To correct drift later, go to the affected frame and drag the point. **Delete end of track** trims subsequent positions. **Undo** restores them.
+5. For **Manual** tracking, confirm the first point, then tap or click the same feature on each new frame. The player advances one frame per mark. Choose **Done** to finish. **Add and step** records only the current position and leaves the next frame untouched.
+
+Start another path for each additional point. Select the desired track under **View → Tracking** or **Tools → Linear kinematics**. Save the analysis as a KVA file to keep the positions with your video.
 
 ## Motion analysis and export
 

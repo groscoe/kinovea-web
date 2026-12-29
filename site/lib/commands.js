@@ -6,7 +6,8 @@ import {fresh,timingFor,keyAt,addKey,positions,addSample,moveShape,opacity,track
 import {models} from './catalog.js';
 import {commitShape} from './draw.js';
 import {exportAction} from './io.js';
-import {chart,tracking,overview} from './analysis.js';
+import {chart,overview} from './analysis.js';
+import {trackPath,tracking,manualTrack,markPoint,trimTrack} from './tracking.js';
 import {camera} from './capture.js';
 import {showHelp} from './help.js';
 import {kinogram} from './kinogram.js';
@@ -248,7 +249,7 @@ export async function runAction(a,d,cmd,el,p){
     if(cmd.startsWith('select:')||cmd.startsWith('edit-item:')){
         const obj=doc.shapes[+cmd.split(':')[1]];
         if(!obj)return;
-        a.pauseGroup(d);d.selected=obj.id;
+        a.pauseGroup(d);d.select(obj.id);
         if(!opacity(obj,t,doc))await d.seek(d.media.frame(obj.t));
         d.refresh();if(cmd.startsWith('edit'))return properties(a,d);return;
     }
@@ -340,19 +341,20 @@ export async function runAction(a,d,cmd,el,p){
                 '<p class="help">Click on the video to place the model, then drag each joint into position.</p>',{ok:'Choose'});
             if(ret)d.setTool(ret.tool);return;
         }
-        case 'track-path':{
-            const track=make('Track',p,t,doc,{color:'#c43cde'});
-            commitShape(d,track);return tracking(a,d,track,0);
-        }
-        case 'track-selected':if(s)return tracking(a,d,s,d.currentHandle||0);return;
+        case 'track-path':return trackPath(a,d,p);
+        case 'track-selected':if(s)return tracking(a,d,s,d.currentHandle??s.tracePoint??0);return;
+        case 'manual-track':return manualTrack(d,s);
+        case 'mark-point':return markPoint(d,p);
+        case 'trim-track':return trimTrack(d,s);
+        case 'track-done':d.manual=d.pendingTrack=null;d.select(null);a.status();return;
         case 'frame-point':case 'step-point':{
-            if(!s)return;d.remember();
+            if(!s||s.locked)return;a.pauseGroup(d);d.remember();
             if(!s.samples.length)addSample(s,s.t,s.p);
             const pt=positions(s,t);addSample(s,t,pt);d.refresh();
-            if(cmd==='step-point'){
-                await d.step(1);
-                if(!near(d.t,t)){addSample(s,d.t,pt);d.refresh()}
-            }return;
+            // Advancing is navigation. The next position may already be
+            // measured, and no new position has been observed there yet.
+            if(cmd==='step-point')await d.step(1);
+            return;
         }
         case 'stabilization':{
             const paths=doc.shapes.filter(x=>x.type==='Track'&&x.samples.length>1);
@@ -367,8 +369,9 @@ export async function runAction(a,d,cmd,el,p){
             d.remember();doc.stabilization=doc.stabilization===s.id?null:s.id;
         }break;
         case 'clear-track':
-            if(s&&await ask('Remove tracking','Keep the current position and clear the other tracked samples?','Clear')){
-                d.remember();s.p=[...positions(s,t)];s.samples=[];s.t=t;addKey(doc,t);
+            if(s&&!s.locked&&await ask('Remove tracking','Keep the current position and clear the other tracked samples?','Clear')){
+                d.remember();d.pendingTrack=d.manual=null;s.p=[...positions(s,t)];s.samples=[];s.t=t;
+                if(s.type==='Track')addSample(s,t,s.p);else addKey(doc,t);
                 if(doc.stabilization===s.id)doc.stabilization=null;
             }break;
         case 'linear':case 'angular':case 'scatter':case 'angle-angle':return chart(a,d,cmd);

@@ -14,6 +14,15 @@ export const titles={
     Magnifier:'Magnifier',Calibration:'Calibrate a line',Origin:'Coordinate system',Interval:'Time interval',
     Cadence:'Cadence',Sticker:'Sticker',Circle:'Circle',Polyline:'Polyline',Rectangle:'Rectangle'
 };
+export function pointNames(s,derived=false) {
+    const labels=models[s.type]?.names||({
+        Angle:['Vertex O','Endpoint A','Endpoint B'],Line:['Start','End'],Circle:['Center','Edge'],
+        Plane:['Top left','Top right','Bottom right','Bottom left']
+    })[s.type]||[];
+    const names=Array.from({length:s.p.length/2},(_,i)=>[i,labels[i]||'Point '+(i+1)]);
+    if(derived&&models[s.type]?.weights.length)names.push([-1,'Center of mass']);
+    return names;
+}
 export const title=t=>titles[t]||t;
 export const groups=toolbar.map(group=>group.slice());
 groups.find(g=>g[0]==='Line').push('Polygon');

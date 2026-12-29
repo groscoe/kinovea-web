@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: GPL-2.0-only
-import {E,at,points,clamp,copy,uid,formatTime,near,num,short} from './core.js?v=b3f4bcc53804';
-import {dialog,field,choice,checkbox,options,toast,ask,esc,btn,icon,$,$$,menu} from './ui.js?v=b3f4bcc53804';
+import {E,at,points,clamp,copy,uid,formatTime,near,num,short} from './core.js?v=070341bac533';
+import {dialog,field,choice,checkbox,options,toast,ask,esc,btn,icon,$,$$,menu} from './ui.js?v=070341bac533';
 import {fresh,timingFor,keyAt,addKey,positions,addSample,moveShape,opacity,trackable,angleTools,title,modes,make,newPoints,measure,
-    matrix,originOf,lineTurn,units,updateCal,displayTime,real,stopwatch,factor,shapeColor,isModel,counters} from './model.js?v=b3f4bcc53804';
-import {models} from './catalog.js?v=b3f4bcc53804';
-import {commitShape} from './draw.js?v=b3f4bcc53804';
-import {exportAction} from './io.js?v=b3f4bcc53804';
-import {chart,tracking,overview} from './analysis.js?v=b3f4bcc53804';
-import {camera} from './capture.js?v=b3f4bcc53804';
-import {showHelp} from './help.js?v=b3f4bcc53804';
-import {kinogram} from './kinogram.js?v=b3f4bcc53804';
+    matrix,originOf,lineTurn,units,updateCal,displayTime,real,stopwatch,factor,shapeColor,isModel,counters} from './model.js?v=070341bac533';
+import {models} from './catalog.js?v=070341bac533';
+import {commitShape} from './draw.js?v=070341bac533';
+import {exportAction} from './io.js?v=070341bac533';
+import {chart,overview} from './analysis.js?v=070341bac533';
+import {trackPath,tracking,manualTrack,markPoint,trimTrack} from './tracking.js?v=070341bac533';
+import {camera} from './capture.js?v=070341bac533';
+import {showHelp} from './help.js?v=070341bac533';
+import {kinogram} from './kinogram.js?v=070341bac533';
 
 const swatches=['#ff7f00','#ed3237','#fbdb34','#68c73e','#009999','#04c8ff','#2767ed','#ab56da','#ec3b93','#ffffff','#21252a'];
 const palette=color=>`<div class="swatches">${swatches.map(c=>`<button type="button" title="${c}" aria-label="${c}" data-color="${c}" style="background:${c}"></button>`).join('')}</div>`+field('color','Color',color,'color');
@@ -248,7 +249,7 @@ export async function runAction(a,d,cmd,el,p){
     if(cmd.startsWith('select:')||cmd.startsWith('edit-item:')){
         const obj=doc.shapes[+cmd.split(':')[1]];
         if(!obj)return;
-        a.pauseGroup(d);d.selected=obj.id;
+        a.pauseGroup(d);d.select(obj.id);
         if(!opacity(obj,t,doc))await d.seek(d.media.frame(obj.t));
         d.refresh();if(cmd.startsWith('edit'))return properties(a,d);return;
     }
@@ -340,19 +341,20 @@ export async function runAction(a,d,cmd,el,p){
                 '<p class="help">Click on the video to place the model, then drag each joint into position.</p>',{ok:'Choose'});
             if(ret)d.setTool(ret.tool);return;
         }
-        case 'track-path':{
-            const track=make('Track',p,t,doc,{color:'#c43cde'});
-            commitShape(d,track);return tracking(a,d,track,0);
-        }
-        case 'track-selected':if(s)return tracking(a,d,s,d.currentHandle||0);return;
+        case 'track-path':return trackPath(a,d,p);
+        case 'track-selected':if(s)return tracking(a,d,s,d.currentHandle??s.tracePoint??0);return;
+        case 'manual-track':return manualTrack(d,s);
+        case 'mark-point':return markPoint(d,p);
+        case 'trim-track':return trimTrack(d,s);
+        case 'track-done':d.manual=d.pendingTrack=null;d.select(null);a.status();return;
         case 'frame-point':case 'step-point':{
-            if(!s)return;d.remember();
+            if(!s||s.locked)return;a.pauseGroup(d);d.remember();
             if(!s.samples.length)addSample(s,s.t,s.p);
             const pt=positions(s,t);addSample(s,t,pt);d.refresh();
-            if(cmd==='step-point'){
-                await d.step(1);
-                if(!near(d.t,t)){addSample(s,d.t,pt);d.refresh()}
-            }return;
+            // Advancing is navigation. The next position may already be
+            // measured, and no new position has been observed there yet.
+            if(cmd==='step-point')await d.step(1);
+            return;
         }
         case 'stabilization':{
             const paths=doc.shapes.filter(x=>x.type==='Track'&&x.samples.length>1);
@@ -367,8 +369,9 @@ export async function runAction(a,d,cmd,el,p){
             d.remember();doc.stabilization=doc.stabilization===s.id?null:s.id;
         }break;
         case 'clear-track':
-            if(s&&await ask('Remove tracking','Keep the current position and clear the other tracked samples?','Clear')){
-                d.remember();s.p=[...positions(s,t)];s.samples=[];s.t=t;addKey(doc,t);
+            if(s&&!s.locked&&await ask('Remove tracking','Keep the current position and clear the other tracked samples?','Clear')){
+                d.remember();d.pendingTrack=d.manual=null;s.p=[...positions(s,t)];s.samples=[];s.t=t;
+                if(s.type==='Track')addSample(s,t,s.p);else addKey(doc,t);
                 if(doc.stabilization===s.id)doc.stabilization=null;
             }break;
         case 'linear':case 'angular':case 'scatter':case 'angle-angle':return chart(a,d,cmd);

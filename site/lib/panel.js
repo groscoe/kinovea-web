@@ -47,6 +47,9 @@ function shapePanel(d){
 }
 function trackPanel(d){
     const s=d.shape,has=s&&trackable(s.type),doc=d.doc;
+    const point=['Track','CrossMark'].includes(s?.type);
+    const paused=s&&d.pendingTrack?.shape===s&&d.pendingTrack.frame===d.media.n&&d.pendingTrack.target!==d.media.n;
+    const locked=s?.locked?'disabled':'';
     const choices=doc.shapes.map((s,i)=>[i,s]).filter(([,s])=>trackable(s.type));
     return `<div class="panel-head">${btn('tool:Track','Track path','track','Track path')+btn('linear','Linear kinematics…','chart-spline','','',doc.shapes.some(s=>s.samples.length>1)?'':'disabled')}</div>
       <div class="panel-scroll inspect">
@@ -54,14 +57,16 @@ function trackPanel(d){
         ${has?`<p class="live-reading">${esc(measure(s,positions(s,d.t),doc,d.t)||s.name)}</p>
           <small class="track-count">${s.samples.length} position${s.samples.length===1?'':'s'}</small>
           <div class="stack">
-          ${btn('track-selected','Track drawing…','track','Track drawing…','',''+(d.media.image?'disabled':''))}
-          ${btn('frame-point','Add position at this frame','pin','Add position')}
-          ${btn('step-point','Add position and advance one frame','step-forward','Add and step')}
+          ${btn('track-selected','Set up automatic tracking','track',paused?'Resume tracking…':point?'Track this point…':'Track drawing…','primary',d.media.image?'disabled':locked)}
+          ${point&&!d.media.image?btn('manual-track','Mark a point on each frame','pin','Mark manually','',locked):''}
+          ${btn('frame-point','Add position at this frame','pin','Add position','',locked)}
+          ${btn('step-point','Add current position and advance one frame','step-forward','Add and step','',locked)}
           ${s.type==='Track'&&s.samples.length>1?btn('stabilize-track','Stabilize on this track','crosshair',s.id===doc.stabilization?'Stop stabilization':'Stabilize on this track'):''}
-          ${btn('clear-track','Remove tracking…','trash-2','Clear tracking','',''+(s.samples.length?'':'disabled'))}
-          ${btn(angleTools.includes(s.type)?'angular':'linear','Kinematics…','activity','Kinematics…','',''+(s.samples.length>1?'':'disabled'))}</div>
+          ${btn(angleTools.includes(s.type)?'angular':'linear','Kinematics…','activity','Kinematics…','',s.samples.length>1?'':'disabled')}
+          ${s.samples.length>1?btn('trim-track','Delete positions after the current frame…','trash-2','Delete end of track…','',s.samples.at(-1).t<=d.t+.00001?'disabled':locked):''}
+          ${btn('clear-track','Remove tracking…','trash-2','Clear tracking','',s.samples.length>Number(s.type==='Track')?locked:'disabled')}</div>
           <div class="sample-list">${s.samples.length?`<label>Tracked positions<select class="sample-time"><option value="">Go to a sample…</option>${options(s.samples.slice(0,4000).map((v,i)=>[i,displayTime(doc,v.t)]),'')}</select></label>`:''}</div>`:
-          '<p class="small">Choose a drawing, or click Track path and place a point on the video.</p>'}
+          '<p class="small">Choose a drawing, or select Track path and place a point on a distinct feature. Choose Automatic or Manual in the next step.</p>'}
         <hr><h3>Calibration</h3><p class="small">${doc.cal.kind==='pixels'?'Coordinates in pixels':(doc.cal.kind==='line'?short(doc.cal.length)+' '+esc(doc.cal.unit):'Plane · '+esc(doc.cal.unit))}</p>
         ${btn('cal-tool','Calibrate a line…','ruler','Calibrate a line…')+btn('timing','Configure video timing…','timer','Video timing…')}
       </div>`;
@@ -69,9 +74,12 @@ function trackPanel(d){
 export function updateSide(a,light=false){
     const d=a.active,root=a.sidebar,body=$('.sidebar-content',root);
     if(!d?.ready){body.innerHTML='<p class="blank">Open a video or image to begin.</p>';body.dataset.key='';return;}
-    const key=`${d.slot}:${a.tab}:${d.key?.id||''}:${d.selected||''}`;
+    const paused=d.pendingTrack?.frame===d.media.n;
+    const key=`${d.slot}:${a.tab}:${d.key?.id||''}:${d.selected||''}:${paused}`;
     if(light&&body.dataset.key===key){
         const s=d.shape;
+        const trim=$('[data-cmd="trim-track"]',body);
+        if(trim&&s)trim.disabled=s.locked||!s.samples.length||s.samples.at(-1).t<=d.t+.00001;
         if(s&&$('.live-reading',body))$('.live-reading',body).textContent=measure(s,positions(s,d.t),d.doc,d.t);
         for(const row of $$('.object-row',body)){
             const obj=d.doc.shapes.find(s=>s.id===row.dataset.id);if(!obj)continue;

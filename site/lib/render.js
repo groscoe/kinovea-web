@@ -25,6 +25,34 @@ export function setup(canvas,w,h,ratio=1){
     ctx.setTransform(ratio,0,0,ratio,0,0);
     return ctx;
 }
+// Render unannotated media for the tracking preview and touch magnifier.
+// The inverse transform lets a tap in the crop pick a source pixel.
+export function pointPreview(canvas,d,[x,y],span,box=0){
+    const c=canvas.getContext('2d'),side=canvas.width,scale=side/span;
+    const {rotation,mirror}=d.doc.view;
+    const tr=new DOMMatrix().translate(side/2,side/2).rotate(rotation).scale(mirror?-scale:scale,scale)
+        .translate(-Math.round(x)-.5,-Math.round(y)-.5);
+    c.fillStyle='#222b31';c.fillRect(0,0,side,side);
+    c.save();c.setTransform(tr);c.drawImage(d.media.canvas,0,0);c.restore();
+    c.save();c.translate(side/2,side/2);
+    for(const [width,color] of [[6,'#0a162b'],[3,'#62f5dc']]){
+        c.strokeStyle=color;c.lineWidth=width;
+        if(box){const w=box*scale;c.strokeRect(-w/2,-w/2,w,w);}
+        c.beginPath();c.moveTo(-14,0);c.lineTo(14,0);c.moveTo(0,-14);c.lineTo(0,14);c.stroke();
+    }
+    c.restore();
+    return tr;
+}
+export function showPointLoupe(d){
+    const loupe=d.q('.track-loupe'),drag=d.drag,s=drag?.shape||d.draft;
+    const active=drag?.precise&&s&&(s.type==='Track'||s.type==='CrossMark'||
+        (drag.moved&&drag.hit?.part==='point'&&s.samples.length));
+    if(!active){if(!loupe.hidden)loupe.hidden=true;return;}
+    const xy=at(positions(s,d.t),drag.hit?.index||0);
+    loupe.hidden=false;
+    loupe.classList.toggle('on-right',d.view.view(...xy)[0]<d.view.w/2);
+    pointPreview(loupe,d,xy,clamp(36/d.view.scale,9,220));
+}
 const dist=(a,b)=>E.Distance(...a,...b);
 function path(c,p,close=false){
     c.beginPath(); c.moveTo(p[0],p[1]);for(let i=2;i<p.length;i+=2)c.lineTo(p[i],p[i+1]);

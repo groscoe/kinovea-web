@@ -1,88 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
-import {E,uid,at,clamp,num,short,near,copy,download,suggestName,formatTime,pauseTick} from './core.js?v=b3f4bcc53804';
-import {$,$$,dialog,field,choice,checkbox,options,toast,esc,btn,icon,report} from './ui.js?v=b3f4bcc53804';
-import {angleSubjects,displayTime,positions,addSample,series,measure,title,factor,real,trackable,addKey} from './model.js?v=b3f4bcc53804';
-import {models} from './catalog.js?v=b3f4bcc53804';
-import {job,csv,tableRows} from './jobs.js?v=b3f4bcc53804';
-import {renderFrame,outputSize} from './render.js?v=b3f4bcc53804';
+import {E,at,short,near,download,suggestName} from './core.js?v=070341bac533';
+import {$,$$,dialog,choice,checkbox,options,toast,icon} from './ui.js?v=070341bac533';
+import {angleSubjects,displayTime,positions,series,real,pointNames} from './model.js?v=070341bac533';
+import {job,csv,tableRows} from './jobs.js?v=070341bac533';
+import {renderFrame,outputSize} from './render.js?v=070341bac533';
 
-function pointNames(s,derived=false) {
-    const labels=models[s.type]?.names||({
-        Angle:['Vertex O','Endpoint A','Endpoint B'],Line:['Start','End'],Circle:['Center','Edge'],
-        Plane:['Top left','Top right','Bottom right','Bottom left']
-    })[s.type]||[];
-    const names=Array.from({length:s.p.length/2},(_,i)=>[i,labels[i]||'Point '+(i+1)]);
-    if(derived&&models[s.type]?.weights.length)names.push([-1,'Center of mass']);
-    return names;
-}
-const crop=(media,x,y,r)=>{
-    const n=2*r+1;
-    return new Uint8Array(media.ctx.getImageData(Math.round(x)-r,Math.round(y)-r,n,n).data.buffer);
-};
-export function followPatch(media,patch,center,radius,search){
-    const region=crop(media,...center,radius+search);
-    const [dx,dy,confidence]=E.Match(patch,region,radius,search);
-    const p=[center[0]+dx,center[1]+dy];
-    if(p[0]<0||p[0]>=media.w||p[1]<0||p[1]>=media.h)return {confidence:-1,p:center};
-    return {confidence,p};
-}
-export async function tracking(a,d,s,point=0){
-    if(d.media.image||!s||!trackable(s.type))return;
-    const m=d.media,frame=m.n,[l,r]=d.range,anchors=pointNames(s);
-    if(l===r){toast('Extend the working zone to track more frames.');return;}
-    const content=`<p>${esc(s.name)} · Frame ${frame+1} of ${m.count}</p>`+
-        (anchors.length>1?choice('point','Track',[[ -1,'All handles'],...anchors],point<anchors.length?point:0):'')+
-        choice('direction','Direction',[[1,'Forward'],[-1,'Backward']],frame===r?-1:1)+
-        field('count','Frames to analyze',frame===r?frame-l:r-frame,'number','required min="1" step="1"')+
-        '<div class="form-grid">'+
-        field('radius','Template radius (px)',Math.round(clamp(m.w/100,7,24)),'number','required min="3" max="64"')+
-        field('search','Search radius (px)',Math.round(clamp(m.w/40,12,60)),'number','required min="3" max="128"')+'</div>'+
-        field('confidence','Minimum match (%)',65,'number','required min="0" max="100"')+
-        checkbox('adaptive','Update the template after each good match',false)+
-        '<p class="help">Start on a distinct detail. If the match falls below the threshold, tracking stops at the last good frame. Drag the point to correct it and resume. Tracking replaces positions in the analyzed interval only.</p>';
-    const q=await dialog('Track '+(s.type==='Track'?'path':'drawing'),content,{ok:'Start tracking',onOpen:el=>{
-        const dir=$('[name=direction]',el);
-        dir.onchange=()=>{$('[name=count]',el).value=+dir.value===1?r-frame:frame-l;};
-    },validate:q=>+q.count>(+q.direction===1?r-frame:frame-l)?'This would go outside the working zone. Choose fewer frames or reverse direction.':''});
-    if(!q)return;
-    const indices=q.point==='-1'?anchors.map(([i])=>i):[Number(q.point||0)];
-    const rad=+q.radius,search=+q.search,total=+q.count,dir=+q.direction;
-    d.remember(); d.selected=s.id;
-    const prior=copy(s);
-    s.tracePoint=indices[0];
-    let p=[...positions(s,d.t)],good=0,reason='',last=frame;
-    if(!s.samples.length)addSample(s,s.t,s.p);
-    addSample(s,d.t,p);
-    const templates=indices.map(i=>crop(m,...at(p,i),rad));
-    a.panel('tracks',true);d.refresh();
-    await job(a,d,'Tracking',async task=>{
-        task.update(0,total);
-        for(let i=1;i<=total&&!task.stop;i++){
-            const n=frame+i*dir;
-            if(!await m.seek(n))break;
-            const next=[...positions(prior,m.t)];
-            let confidence=1;
-            for(let k=0;k<indices.length;k++){
-                const idx=indices[k];
-                const result=followPatch(m,templates[k],at(p,idx),rad,search);
-                confidence=Math.min(confidence,result.confidence);
-                if(!idx&&indices.length===1&&['Circle','Spotlight'].includes(s.type)){
-                    next.splice(0,next.length,...E.Translated(next,result.p,next.slice(0,2)));
-                }else next.splice(2*idx,2,...result.p);
-            }
-            if(!(confidence>=+q.confidence/100)){
-                reason='Low confidence at frame '+(n+1)+'. Correct the point and resume.';break;
-            }
-            p=next;last=n;good++;addSample(s,m.t,p);
-            if(q.adaptive&&confidence>.75)indices.forEach((idx,k)=>{templates[k]=crop(m,...at(p,idx),rad)});
-            task.update(i,total,Math.round(confidence*100)+'% match');
-            if(i%2===0){d.paint();d.updatePosition(false);await pauseTick();}
-        }
-        await d.seek(last,true,true);
-        if(task.stop)reason='Stopped by user.';
-    });
-    d.refresh();toast(good+' positions added. '+reason,5600);
-}
 export async function overview(a,d){
     const q=await dialog('Overview',choice('count','Number of images',[6,9,12,16,20,24],12)+
         '<p class="help">Create a contact sheet of the working zone. Select an image to move to that frame.</p>',{ok:'Create'});
@@ -177,7 +99,7 @@ export async function chart(a,d,kind){
     let target;
     const content=`<div class="form-grid">
         ${choice('target','Drawing',names,selected)}
-        ${kind==='angle-angle'?choice('other','Second angle',names,selected===0?1:0):isAngular?'':choice('point','Point',pointNames(choices[selected],true),0)}
+        ${kind==='angle-angle'?choice('other','Second angle',names,selected===0?1:0):isAngular?'':choice('point','Point',pointNames(choices[selected],true),choices[selected].tracePoint??0)}
         ${['scatter','angle-angle'].includes(kind)?'':choice('component','Quantity',[],'')}
     </div>
     <div class="graph-options">${checkbox('smooth','Butterworth smoothing',false)}
@@ -204,7 +126,7 @@ export async function chart(a,d,kind){
             };
             const rebuild=event=>{
                 subject=choices[+pick('target').value];
-                if(event?.target===pick('target')&&pick('point'))pick('point').innerHTML=options(pointNames(subject,true),0);
+                if(event?.target===pick('target')&&pick('point'))pick('point').innerHTML=options(pointNames(subject,true),subject.tracePoint??0);
                 const point=Number(pick('point')?.value||0);
                 const second=choices[+pick('other')?.value];
                 const times=graphTimes(subject,second);

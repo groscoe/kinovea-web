@@ -56,6 +56,19 @@ h2{font-size:15px}h3{font-size:13px}h4{font-size:12px}
 .deck-info span{font-variant-numeric:tabular-nums;flex-shrink:0}
 .deck-info .quality{font-size:11px;color:#256645;border:1px solid #bedbca;background:#e8f4ed;border-radius:4px;padding:1px 5px}
 .deck-info .quality.approx{background:#fff4dc;color:#8c5f14;border-color:#e6d3a9}
+.deck-info:has(+.track-strip:not([hidden])){display:none}
+.deck-info.track-strip{gap:4px;background:#eef7f3;border-bottom:1px solid #bbd7c9}
+.track-strip .track-status{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;font-weight:600;color:#1a513b}
+.track-strip button{padding-inline:6px;gap:4px;min-height:27px}
+.track-strip button span{font-weight:500}
+@media(min-width:961px){
+    #workspace:has(#sidepanel:not([hidden]) [data-cmd="panel:tracks"][aria-pressed=true]) .deck-info:has(+.track-strip:not(.guidance)){display:flex}
+    #workspace:has(#sidepanel:not([hidden]) [data-cmd="panel:tracks"][aria-pressed=true]) .track-strip:not(.guidance){display:none}
+}
+@media(max-width:540px){
+    .track-strip button:has(span) .icon,.track-strip button:has(span) .native{display:none}
+    .deck-info.track-strip button{min-height:30px;padding-inline:5px}
+}
 .deck-letter{font-style:normal;font-weight:700;background:#1677ab;color:white;border-radius:3px;padding:2px 5px;display:none}
 .dual .deck-letter{display:inline-block}.dual .deck.active-deck .deck-info{box-shadow:inset 0 3px #218ac7;background:#e9f2f9}
 .dual .deck-info .quality{display:none}
@@ -63,6 +76,8 @@ h2{font-size:15px}h3{font-size:13px}h4{font-size:12px}
 .reader.video-layer{position:absolute;left:0;top:0;opacity:1;transform-origin:0 0;object-fit:fill;pointer-events:none}
 .scene{position:absolute;display:block;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
 .scene:active{cursor:grabbing}
+.track-loupe{position:absolute;left:8px;top:8px;width:min(125px,38%);max-height:calc(100% - 16px);object-fit:contain;pointer-events:none;border:2px solid #fff;box-shadow:0 1px 6px #0b18288c;border-radius:6px;background:#222b31}
+.track-loupe.on-right{right:8px;left:auto}
 .image-viewport.dragging{outline:3px solid #60b7e3;outline-offset:-3px}
 .empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:#f0f5f6;background:#222b31}
 .empty h2{font-size:17px;margin:8px 0}.empty p{color:#b6c5cc;margin-bottom:16px}
@@ -189,6 +204,10 @@ h2{font-size:15px}h3{font-size:13px}h4{font-size:12px}
 #menu h4{padding:6px 9px;color:var(--sub);max-width:260px;overflow:hidden;text-overflow:ellipsis}
 #toast,#progress{position:fixed;bottom:33px;left:50%;transform:translateX(-50%);min-width:min(250px,88vw);max-width:min(590px,92vw);width:max-content;text-align:center;color:white;background:#172a34f5;border:1px solid #ffffff27;padding:10px 16px;border-radius:7px;z-index:80;box-shadow:0 2px 10px #1234}
 #toast{pointer-events:none}
+@media(max-width:680px) and (min-height:581px){
+    /* Leave the step and playback buttons visible while correcting a point. */
+    body:has(.track-strip:not([hidden])) #toast{top:calc(119px + env(safe-area-inset-top,0px));bottom:auto}
+}
 #progress{display:flex;align-items:center;gap:12px;flex-wrap:wrap;z-index:83}
 #progress progress{width:130px;accent-color:#92e1b2}
 #progress button{background:#fff;color:#11222f}
@@ -219,6 +238,23 @@ td:last-child{text-align:right}
 .swatches button{width:26px;height:26px;border:2px solid white;outline:1px solid #c7d1d6;border-radius:50%}
 .swatches button:hover{outline:2px solid #1878b6}
 dialog .help{font-size:12px;color:var(--sub)}
+.track-setup{display:grid;grid-template-columns:minmax(105px,39%) 1fr;align-items:center;gap:14px;overflow-wrap:anywhere}
+.track-setup p{margin-top:5px}
+.track-preview{width:100%;height:auto;background:#222b31;border-radius:4px}
+.track-preview.adjustable{cursor:crosshair;touch-action:manipulation}
+.track-preview:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.auto-options{display:grid;gap:12px}
+.auto-options summary{cursor:pointer;color:#146493;font-weight:550}
+.auto-options details>*+*{margin-top:10px}
+.tracking-dialog input,.tracking-dialog select{max-width:100%;min-width:0}
+.tracking-dialog .form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.tracking-dialog .form-grid label.field{gap:4px}
+.tracking-dialog .form-grid input{width:100%}
+.tracking-dialog h2{font-size:16px}
+@media(max-height:580px){
+    .tracking-dialog .track-setup{grid-template-columns:84px 1fr}
+    .tracking-dialog .dialog-error{padding-block:4px;font-size:12px}
+}
 @media(max-width:1180px){.tabs .icon{display:none}.dual .drawbar .spacer{display:none}.dual .deck-info{gap:5px}.dual .clip-fps{display:none}.dual .wz-caption{gap:9px}.dual .wz-caption span:first-child{width:auto}.dual .frame-counter{margin-right:0}.dual .transport button{padding-inline:4px}.dual .exports{padding-inline:4px}}
 @media(max-width:960px){
 #sidepanel,#explorer{position:absolute;right:0;inset-block:0;width:min(320px,85vw);box-shadow:0 3px 13px #11242e33}

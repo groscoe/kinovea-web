@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
-import {E,clamp,at,copy,near} from './core.js?v=b3f4bcc53804';
-import {standard,models} from './catalog.js?v=b3f4bcc53804';
+import {E,clamp,at,copy,near} from './core.js?v=070341bac533';
+import {standard,models} from './catalog.js?v=070341bac533';
 import {make,timingFor,angleTools,keeps,multis,newPoints,setModelRadii,dragPoints,editPoint,moveShape,positions,addKey,
-        defaultShow,addSample,updateCal,isModel,lines,quads} from './model.js?v=b3f4bcc53804';
-import {hitTest} from './render.js?v=b3f4bcc53804';
-import {heldPress} from './touch.js?v=b3f4bcc53804';
-import {attempt,toast,report,dialog,esc,field} from './ui.js?v=b3f4bcc53804';
+        defaultShow,addSample,updateCal,isModel,lines,quads} from './model.js?v=070341bac533';
+import {hitTest} from './render.js?v=070341bac533';
+import {heldPress} from './touch.js?v=070341bac533';
+import {attempt,toast,report,dialog,esc,field} from './ui.js?v=070341bac533';
 
 const screen=(d,e)=>{const r=d.canvas.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]};
 const imagePoint=(d,q)=>q.map((x,i)=>clamp(x,0,i?d.media.h:d.media.w));
@@ -16,10 +16,10 @@ export function commitShape(d,s){
         addKey(d.doc,s.t);
     if(s.type==='Track')addSample(s,d.t,s.p);
     d.doc.shapes.push(s);d.selected=s.id;
+    d.currentHandle=null;
     d.clearDraft();
     if(!keeps(s.type))d.setTool('pointer');
     d.refresh();
-    if(s.type==='Track')d.app.panel('tracks',true);
     if(s.type==='ChronoMulti'||s.type==='Counter'||s.type==='Cadence')
         toast(s.type==='Cadence'?'Press F7 at each beat.':'Press F5 to '+(s.type==='Counter'?'count an event.':'start or stop. F6 records a split.'));
 }
@@ -29,7 +29,10 @@ function makeDraft(d,type,p){
     if(type==='Label'&&!d.color)s.color='#ffffff';
     if(type==='NumberSequence')s.text=String(1+d.doc.shapes.filter(v=>v.type==='NumberSequence').length);
     if(type==='Sticker')s.text='🎯';
-    if(type==='Track'&&!d.color)s.color='#e93484';
+    if(type==='Track'){
+        s.show=false;
+        if(!d.color)s.color='#dc2773';
+    }
     if(type==='Magnifier')s.scope='all';
     if(type==='TimeSegment')timingFor([s],d.media);
     return s;
@@ -52,6 +55,10 @@ async function finish(d,drag){
         if(!data?.text.trim())return;s.text=data.text.trim();
     }
     if(s.type==='Pencil'&&s.p.length<4)return;
+    if(s.type==='Track'){
+        d.setTool('pointer');
+        return d.app.action('track-path',d,null,s.p);
+    }
     if(s.type==='Calibration'){
         s.type='Line';s.name='Calibration line';
         return d.app.calibrate(d,s,true);
@@ -82,9 +89,11 @@ export function bindDrawing(d){
     el.oncontextmenu=e=>{
         e.preventDefault();
         const fromTouch=e.pointerType==='touch'||(touch&&performance.now()-touch.time<1400);
+        if(fromTouch&&touch?.placing)return;
         openContext(fromTouch&&touch?touch.event:e,!!fromTouch);
     };
     el.onpointerdown=e=>{
+        if(d.manual?.waiting)return;
         if(!d.ready||d.busy||!d.view||e.button===2||e.ctrlKey&&e.button===0&&/Mac/.test(navigator.platform))return;
         e.preventDefault();d.app.activate(d);
         d.stage.focus({preventScroll:true});d.app.pauseGroup(d);
@@ -92,18 +101,28 @@ export function bindDrawing(d){
         contacts.set(e.pointerId,q);
         el.setPointerCapture(e.pointerId);
         if(contacts.size>1){
-            clearTimeout(press);d.clearDraft();
+            clearTimeout(press);d.clearDraft();d.paint();
             initial={dist:E.Distance(...[...contacts.values()].slice(0,2).flat()),zoom:d.zoom};return;
         }
         touch=e.pointerType==='touch'?{event:e,time:performance.now()}:null;
-        if(touch){
+        const missed=d.pendingTrack;
+        const correct=missed&&missed.shape===d.shape&&missed.frame===d.media.n&&!missed.stopped&&
+            !missed.fixed&&d.tool==='pointer'&&['Track','CrossMark'].includes(d.shape.type)&&!d.shape.locked;
+        if(touch)touch.placing=!!d.manual||d.tool==='Track'||correct;
+        if(touch&&!touch.placing){
             lastHold=-Infinity;
             press=setTimeout(()=>openContext(e,true),500);
         }
-        const state={id:e.pointerId,q,start:v,pan:[...d.pan],moved:false};
+        const state={id:e.pointerId,q,start:v,pan:[...d.pan],moved:false,precise:e.pointerType!=='mouse'};
         const type=d.tool;
         if(e.button===1||e.altKey||unclipped.some((n,i)=>n!==v[i])){
             d.drag={...state,kind:'pan'};return;
+        }
+        if(d.manual||correct){
+            d.draft=makeDraft(d,'Track',v);
+            d.draft.color=d.shape.color;
+            d.drag={...state,kind:'mark',p:v};
+            d.paint();return;
         }
         if(multis.includes(type)){
             if(!d.many){d.many=[...v];d.draft=makeDraft(d,type,[...v,...v]);}
@@ -115,13 +134,15 @@ export function bindDrawing(d){
         }
         const hit=find(e);
         const shape=d.doc.shapes.find(s=>s.id===hit?.id);
-        const active=type==='pointer'||(hit&&shape?.id===d.selected&&shape?.type===type&&hit.part==='point');
+        const active=type==='pointer'||(type!=='Track'&&hit&&shape?.id===d.selected&&shape?.type===type&&hit.part==='point');
         if(active){
             d.select(hit?.id??null);
             if(!shape){d.drag={...state,kind:'pan'};return;}
             if(shape.locked){toast('Drawing locked. Right-click to unlock.');return;}
             d.drag={...state,kind:'edit',hit,shape,p:[...positions(shape,d.t)],offset:[...shape.offset]};
-            d.currentHandle=hit.index;return;
+            d.currentHandle=hit.index;
+            if(state.precise)d.paint();
+            return;
         }
         let size=50/d.view.scale;
         if(isModel(type))size=Math.min(size,.225*Math.min(d.media.w,d.media.h,d.view.w/d.view.scale,d.view.h/d.view.scale));
@@ -189,14 +210,26 @@ export function bindDrawing(d){
         const drag=d.drag;
         if(!drag||e.pointerId!==drag.id)return;
         d.drag=null;
+        // Touch browsers can dispatch a compatibility click on a control
+        // revealed *under* the finger after the drawing has been placed.
+        if(e.pointerType!=='mouse'&&(drag.kind==='create'||drag.kind==='mark'))heldPress();
+        if(drag.kind==='mark'){
+            const point=d.draft.p;
+            d.clearDraft();d.app.action('mark-point',d,null,point).catch(report);
+            return;
+        }
         if(drag.kind==='create')finish(d,drag).catch(report);
-        else if(drag.kind==='edit'&&drag.moved)d.refresh();
+        else if(drag.kind==='edit'&&drag.moved){
+            if(d.pendingTrack?.shape===drag.shape&&d.pendingTrack.frame===d.media.n)d.pendingTrack.fixed=true;
+            d.refresh();
+        }
         else d.paint();
     };
     el.onpointercancel=e=>{contacts.delete(e.pointerId);clearTimeout(press);d.clearDraft();d.paint()};
     el.onpointerleave=()=>{if(d.hover!=null&&!d.drag){d.hover=null;d.paint()}};
     el.ondblclick=e=>{
         if(!d.ready)return;
+        if(d.manual){e.preventDefault();return;}
         if(d.many){e.preventDefault();completeMany(d);return;}
         const hit=find(e);
         if(hit){e.preventDefault();d.select(hit.id);d.app.properties(d).catch(report);}

@@ -262,8 +262,65 @@ try {
     await key('Control+z');assert.equal(await text('.track-count'),'1 position');
     await key('Control+y');assert.equal(await text('.track-count'),'61 positions');
     await cmd('step-point','#sidepanel');await frames(62);
+    // Stepping must neither fabricate a position on the destination frame
+    // nor overwrite the next measured sample while reviewing a track.
+    assert.equal(await text('.track-count'),'61 positions');
+    await cmd('frame-point','#sidepanel');
     assert.equal(await text('.track-count'),'62 positions');
-    console.log('PASS automatic tracking, manual extension, undo and redo');
+    await move(1);await cmd('step-point','#sidepanel');await frames(2);
+    const tracks=async name=>{
+        const {bytes}=await download(()=>cmd('save','#mainbar'),name+'.kva');
+        return page.evaluate(xml=>JSON.parse(new DOMParser().parseFromString(xml,'application/xml')
+            .querySelector('KinoveaWeb').textContent).shapes.filter(s=>s.type==='Track'),bytes.toString());
+    };
+    const [beforeTrim]=await tracks('step-check');
+    assert.notDeepEqual(beforeTrim.samples[1].p,beforeTrim.samples[0].p);
+    await cmd('trim-track','#sidepanel');await ok();
+    assert.equal(await text('.track-count'),'2 positions');
+    assert.deepEqual((await tracks('trimmed'))[0].samples,beforeTrim.samples.slice(0,2));
+    await key('Control+z');await frames(2);
+    assert.deepEqual((await tracks('restored'))[0].samples,beforeTrim.samples);
+    console.log('PASS automatic tracking, safe manual stepping, trimming, undo and redo');
+    await reset();
+    await key('r');await page.mouse.click(547,383);
+    await field('count').waitFor();
+    const preview=q('dialog .track-preview');
+    assert.ok(await preview.isVisible());
+    const patch=()=>preview.evaluate(c=>c.toDataURL().slice(-2800));
+    const center=await patch();
+    await preview.focus();await key('ArrowLeft');assert.notEqual(await patch(),center);
+    await key('ArrowRight');assert.equal(await patch(),center);
+    await close();
+    assert.equal((await tracks('cancelled')).length,0);
+    // Deliberately reject a real moving feature on the next frame.
+    await key('r');await page.mouse.click(547,383);
+    await field('count').fill('6');
+    await q('dialog summary').click();
+    await field('confidence').fill('100');
+    await ok();await waitJob();await frames(2);
+    assert.equal((await tracks('lost'))[0].samples.length,1);
+    assert.ok(await q('.track-strip.guidance',first).isVisible());
+    await page.mouse.click(541,387);
+    assert.equal(await text('.track-count'),'2 positions');
+    await cmd('track-selected',first);
+    assert.equal(await field('count').inputValue(),'5');
+    assert.equal(await field('confidence').inputValue(),'100');
+    await q('dialog summary').click();await field('confidence').fill('65');
+    await ok();await waitJob();await frames(7);
+    const [resumed]=await tracks('resumed');
+    assert.equal(resumed.samples.length,7);
+    assert.notDeepEqual(resumed.samples[0].p,resumed.samples[1].p);
+    await key('r');await page.mouse.click(547,383);
+    await field('direction').selectOption('-1');await field('count').fill('2');
+    await field('method').selectOption('manual');await ok();await frames(6);
+    await page.mouse.click(542,390);await frames(5);
+    await cmd('track-done',first);
+    const paths=await tracks('manual-backward');
+    assert.equal(paths.length,2);
+    assert.notEqual(paths[1].name,paths[0].name);
+    assert.deepEqual(paths[1].samples.map(v=>Math.round(v.t*60)),[5,6]);
+    assert.deepEqual(paths[0].samples,resumed.samples);
+    console.log('PASS tracking via R, cancel, lost-frame correction, resume and separate manual paths');
     await reset();
     const variablePath=join(root,'tests/fixtures/index-test.mp4');
     await selectFile(variablePath);
