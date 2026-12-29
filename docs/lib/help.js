@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-import {dialog,esc} from './ui.js?v=070341bac533';
+import {dialog,esc} from './ui.js?v=d650e525c07c';
 const keys=[
     ['Open video / load annotations / save annotations','Ctrl+O / Ctrl+L / Ctrl+S'],
     ['Play or pause','Space'],['Previous or next frame','← / → or scroll wheel'],
@@ -33,6 +33,7 @@ export function showHelp(cmd){
         <p>For physical distances, draw a line along a known length and right-click → Calibrate measure. For perspective, position the four grid corners on a rectangle and calibrate the plane. Measurements are valid in that plane. Distortion, perspective and marker placement can affect results. The reference line can also set the direction of an axis. Use Tools → Configure coordinate system to place the origin, show the grid or offset the readouts.</p>
         <p>Choose a model and tap the video to place it. Drag the joints to match the subject. Open Configuration on Human model to show the estimated center of mass or on Bike fit to lock segment lengths. For a Time segment, drag its middle handle to mark an instant between frames.</p>
         <h3>4. Track movement</h3><p>Pause on the first frame you want to measure. Choose Tools → Track path (R) and place a point on a distinct detail. On a phone, hold and drag to see a magnified view. Tap the preview to refine the position. For an existing drawing, right-click or hold a handle and choose Track drawing.</p>
+        <p><a href="./rastreio/" target="_blank" rel="noopener" lang="pt-BR">Rastreio de pontos</a> · Video tutorial in Portuguese with an editable cycling example.</p>
         <p><b>Automatic</b> follows the point in either direction. Set how many frames to analyze and choose Start tracking. If tracking pauses, place the point on the missed frame and choose Resume. For fast motion, try a larger search radius under Matching settings.</p>
         <p><b>Manual</b> saves the first position and advances one frame. Tap the same feature on each frame, then choose Done. To correct a saved position, go to its frame and drag the marker. Delete end of track removes the positions after the current frame. Undo restores them.</p>
         <p>Open Tools → Linear or Angular kinematics to plot samples and export CSV. The angle-angle diagram uses only the time covered by both tracks.</p>

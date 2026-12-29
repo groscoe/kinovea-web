@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
-import {btn,icon,esc} from './ui.js?v=070341bac533';
-import {groups,title} from './model.js?v=070341bac533';
-import {desktop} from './catalog.js?v=070341bac533';
+import {btn,icon,esc} from './ui.js?v=d650e525c07c';
+import {groups,title} from './model.js?v=d650e525c07c';
+import {desktop} from './catalog.js?v=d650e525c07c';
 export const toolIcon=type=>desktop[type]?type:({
     ArrowSquiggly:'spline',ArrowPolyline:'arrow-up-right',ArrowPolylineDash:'arrow-up-right',ArrowPolylineSquiggly:'spline',
     Polyline:'route',Polygon:'spline',Spotlight:'sun',Sticker:'smile',NumberSequence:'list-ordered',HorizontalDistance:'move-horizontal',

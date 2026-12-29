@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0-only
-import {E,startCore,clamp,copy,near,short,uid} from './lib/core.js?v=070341bac533';
-import {$,$$,attempt,report,toast,esc,btn,icon,menu,menuHide,ask} from './lib/ui.js?v=070341bac533';
-import {Deck} from './lib/deck.js?v=070341bac533';
-import {shellToolbar,panelLayout,syncLayout} from './lib/layout.js?v=070341bac533';
-import {entries,menuNames,context,subtools} from './lib/menus.js?v=070341bac533';
-import {demoFile,isVideo,isImage} from './lib/media.js?v=070341bac533';
-import {title,factor,positions,opacity,measure,fresh} from './lib/model.js?v=070341bac533';
-import {completeMany} from './lib/draw.js?v=070341bac533';
-import {paint,viewport} from './lib/render.js?v=070341bac533';
-import {updateSide,explorerView} from './lib/panel.js?v=070341bac533';
-import {runAction,properties,calibrate} from './lib/commands.js?v=070341bac533';
-import {loadFile} from './lib/io.js?v=070341bac533';
-import {bindControls} from './lib/touch.js?v=070341bac533';
+import {E,startCore,clamp,copy,near,short,uid} from './lib/core.js?v=d650e525c07c';
+import {$,$$,attempt,report,toast,esc,btn,icon,menu,menuHide,ask} from './lib/ui.js?v=d650e525c07c';
+import {Deck} from './lib/deck.js?v=d650e525c07c';
+import {shellToolbar,panelLayout,syncLayout} from './lib/layout.js?v=d650e525c07c';
+import {entries,menuNames,context,subtools} from './lib/menus.js?v=d650e525c07c';
+import {demoFile,isVideo,isImage} from './lib/media.js?v=d650e525c07c';
+import {title,factor,positions,opacity,measure,fresh} from './lib/model.js?v=d650e525c07c';
+import {completeMany} from './lib/draw.js?v=d650e525c07c';
+import {paint,viewport} from './lib/render.js?v=d650e525c07c';
+import {updateSide,explorerView} from './lib/panel.js?v=d650e525c07c';
+import {runAction,properties,calibrate} from './lib/commands.js?v=d650e525c07c';
+import {loadFile,openKneeExample} from './lib/io.js?v=d650e525c07c';
+import {bindControls} from './lib/touch.js?v=d650e525c07c';
 
 class Workbench {
     constructor(){
@@ -35,7 +35,13 @@ class Workbench {
         this.decks.forEach(d=>d.refresh());
     }
     async start(){
-        if(this.options.demo!==false){
+        if(new URLSearchParams(location.search).get('example')==='joelho'){
+            try{await openKneeExample(this)}
+            catch(e){
+                console.warn('Could not open the knee example',e);
+                toast('Não foi possível abrir o exemplo. Confira a conexão e recarregue a página.',9000);
+            }
+        }else if(this.options.demo!==false){
             try{await this.active.load(await demoFile(),true)}
             catch(e){toast('The sample could not open. Drop a local video or image to begin. '+e.message,9000)}
         }

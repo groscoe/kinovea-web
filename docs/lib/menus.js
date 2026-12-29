@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
-import {btn,menu,$,icon} from './ui.js?v=070341bac533';
-import {title,groups,trackable,modes,quads,angleTools} from './model.js?v=070341bac533';
-import {barTool,toolIcon} from './layout.js?v=070341bac533';
+import {btn,menu,$,icon} from './ui.js?v=d650e525c07c';
+import {title,groups,trackable,modes,quads,angleTools} from './model.js?v=d650e525c07c';
+import {barTool,toolIcon} from './layout.js?v=d650e525c07c';
 
 export const menuNames=['File','Edit','View','Image','Video','Tools','Options','Help'];
 export function entries(a,d,which){

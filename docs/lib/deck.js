@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
-import {E,clamp,copy,num,short,formatTime,near} from './core.js?v=070341bac533';
-import {Media} from './media.js?v=070341bac533';
-import {deckLayout} from './layout.js?v=070341bac533';
-import {viewport,setup,paint,showPointLoupe} from './render.js?v=070341bac533';
-import {fresh,sampleAnalysis,bounds,addKey,keyAt,displayTime,factor,opacity,title} from './model.js?v=070341bac533';
-import {$,$$,attempt,icon,toast,report} from './ui.js?v=070341bac533';
-import {bindDrawing} from './draw.js?v=070341bac533';
-import {updateTrackBar} from './tracking.js?v=070341bac533';
+import {E,clamp,copy,num,short,formatTime,near} from './core.js?v=d650e525c07c';
+import {Media} from './media.js?v=d650e525c07c';
+import {deckLayout} from './layout.js?v=d650e525c07c';
+import {viewport,setup,paint,showPointLoupe} from './render.js?v=d650e525c07c';
+import {fresh,sampleAnalysis,bounds,addKey,keyAt,displayTime,factor,opacity,title} from './model.js?v=d650e525c07c';
+import {$,$$,attempt,icon,toast,report} from './ui.js?v=d650e525c07c';
+import {bindDrawing} from './draw.js?v=d650e525c07c';
+import {updateTrackBar} from './tracking.js?v=d650e525c07c';
 
 export class Deck {
     constructor(app,slot){

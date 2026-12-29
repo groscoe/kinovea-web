@@ -46,7 +46,7 @@ for folder in (root/'site', target):
             digest.update(path.read_bytes())
 version = digest.hexdigest()[:12]
 reference = re.compile(r"""(['"])(\.{1,2}/[\w./-]+\.(?:m?js|css))\1""")
-for path in (out/'index.html', out/'app.js', out/'decoder/worker.js', *(out/'lib').glob('*.js')):
+for path in (out/'index.html', out/'rastreio/index.html', out/'app.js', out/'decoder/worker.js', *(out/'lib').glob('*.js')):
     source = path.read_text(encoding='utf-8')
     stamped = reference.sub(r'\1\2?v=' + version + r'\1', source)
     path.write_text(stamped, encoding='utf-8')

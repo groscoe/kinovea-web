@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
-import {E,clamp,at,copy,near} from './core.js?v=070341bac533';
-import {standard,models} from './catalog.js?v=070341bac533';
+import {E,clamp,at,copy,near} from './core.js?v=d650e525c07c';
+import {standard,models} from './catalog.js?v=d650e525c07c';
 import {make,timingFor,angleTools,keeps,multis,newPoints,setModelRadii,dragPoints,editPoint,moveShape,positions,addKey,
-        defaultShow,addSample,updateCal,isModel,lines,quads} from './model.js?v=070341bac533';
-import {hitTest} from './render.js?v=070341bac533';
-import {heldPress} from './touch.js?v=070341bac533';
-import {attempt,toast,report,dialog,esc,field} from './ui.js?v=070341bac533';
+        defaultShow,addSample,updateCal,isModel,lines,quads} from './model.js?v=d650e525c07c';
+import {hitTest} from './render.js?v=d650e525c07c';
+import {heldPress} from './touch.js?v=d650e525c07c';
+import {attempt,toast,report,dialog,esc,field} from './ui.js?v=d650e525c07c';
 
 const screen=(d,e)=>{const r=d.canvas.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]};
 const imagePoint=(d,q)=>q.map((x,i)=>clamp(x,0,i?d.media.h:d.media.w));

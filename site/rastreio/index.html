@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f5f9f8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Rastreio de pontos | Kinovea Web</title>
+  <meta name="description" content="Aprenda a acompanhar o joelho de um ciclista no Kinovea Web. Assista ao tutorial de 35 segundos e abra o exemplo para testar.">
+  <meta property="og:locale" content="pt_BR">
+  <meta property="og:title" content="Rastreio de pontos no Kinovea Web">
+  <meta property="og:description" content="Veja como rastrear o joelho em 35 segundos e abra o exemplo para praticar no celular ou no computador.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://groscoe.github.io/kinovea-web/rastreio/">
+  <meta property="og:image" content="https://groscoe.github.io/kinovea-web/assets/demo.png">
+  <meta property="og:image:alt" content="Ciclista com marcadores no quadril, no joelho e no tornozelo">
+  <link rel="icon" href="../assets/kinovea.ico">
+  <link rel="stylesheet" href="./tutorial.css">
+</head>
+<body>
+  <main>
+    <header>
+      <div class="brand"><img src="../assets/kinovea.ico" width="26" height="26" alt="">Kinovea Web <span>Tutorial · 35 s</span></div>
+      <h1>Rastreio de pontos</h1>
+      <p>Acompanhe o joelho do ciclista no modo automático ou quadro a quadro.</p>
+    </header>
+    <video controls playsinline preload="metadata" poster="./capa.jpg" width="864" height="1536"
+           aria-label="Rastreio do joelho no Kinovea Web. Vídeo sem áudio com instruções na tela.">
+      <source src="./tutorial.mp4" type="video/mp4">
+      <source src="./tutorial.webm" type="video/webm">
+      <a href="./tutorial.mp4">Baixar o vídeo do tutorial</a>
+    </video>
+    <section aria-label="Exemplo interativo">
+      <a class="open" href="../?example=joelho">Abrir exemplo no Kinovea Web
+        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
+      </a>
+      <p>O vídeo e o rastreio já vêm juntos. Toque em <b lang="en">Play</b> para ver a trajetória rosa em câmera lenta.</p>
+    </section>
+    <div class="extras">
+      <details>
+        <summary>Passo a passo em texto</summary>
+        <ol>
+          <li>Pause o vídeo no primeiro quadro do movimento. Abra <b lang="en">Tools → Track path</b>.</li>
+          <li>Arraste a mira até a marca no joelho. Use a lupa e toque na prévia para ajustar a posição.</li>
+          <li>Em <b lang="en">Automatic</b>, escolha quantos quadros analisar e toque em <b lang="en">Start tracking</b>. No vídeo, usamos 45 quadros.</li>
+          <li>Confira a linha rosa. Se a mira sair do joelho, volte ao primeiro quadro com erro e arraste a mira até a marca.</li>
+          <li>Para continuar quadro a quadro, toque em <b lang="en">Manual</b>. Marque o mesmo ponto a cada quadro. O vídeo avança sozinho. Toque em <b lang="en">Done</b> para terminar.</li>
+          <li>Use <b lang="en">Save</b> para salvar a análise em um arquivo <b>.kva</b>. Guarde esse arquivo junto com o vídeo original.</li>
+        </ol>
+      </details>
+      <div class="downloads">
+        <a href="./tutorial.mp4" download="Rastreio de pontos.mp4">Baixar vídeo <span>MP4</span></a>
+        <a href="./Joelho.kinovea.json" download>Baixar projeto <span>JSON</span></a>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

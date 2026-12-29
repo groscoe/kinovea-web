@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // All decoding runs off the UI thread. This worker owns one file and is
 // terminated on close, freeing the full decoder, frame cache and Wasm heap.
-import createReader from './ffmpeg.js?v=070341bac533';
+import createReader from './ffmpeg.js?v=d650e525c07c';
 let engine,metadata;
 const errors=['','Invalid video size.','Insufficient memory.','Unsupported container or damaged video.',
     'Unsupported video codec.','Unsupported frame size.','The clip has no valid timeline.'];

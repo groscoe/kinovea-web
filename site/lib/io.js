@@ -21,7 +21,12 @@ function saveProject(a){
     download(nameOf(a.active)+'.kinovea.json',JSON.stringify(data),'application/json');
     decks.forEach(rememberName);toast('Workspace saved. Keep the source videos with the JSON file.');
 }
-async function restoreProject(a,data,files){
+export async function openKneeExample(a){
+    const response=await fetch('./rastreio/Joelho.kinovea.json'+new URL(import.meta.url).search);
+    if(!response.ok)throw new Error('Could not load the example project.');
+    await restoreProject(a,await response.json(),[],false);
+}
+async function restoreProject(a,data,files,announce=true){
     if(data.format!==projectName||data.version!==1||!data.screens?.length||data.screens.length>2)
         throw new Error('Unrecognized web project.');
     const entries=data.screens, chosen=[],mismatches=[];
@@ -56,7 +61,7 @@ async function restoreProject(a,data,files){
     a.activate(a.decks[+data.active===1&&a.dual?1:0]);a.linked=!!data.linked&&a.dual;
     a.alpha=clamp(Number.isFinite(data.alpha)?data.alpha:.5,0,1);$('#alpha').value=a.alpha*100;
     a.setMerge(!!data.merged&&a.dual);a.update();
-    toast('Workspace restored.');
+    if(announce)toast('Workspace restored.');
 }
 function srtTime(text){
     const [h,m,s]=text.replace(',','.').split(':').map(Number);

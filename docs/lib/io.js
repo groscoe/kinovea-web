@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
-import {E,clamp,copy,download,num,short,near,suggestName,at,formatTime,uid} from './core.js?v=070341bac533';
-import {btn,dialog,field,choice,checkbox,options,$,$$,esc,toast,ask} from './ui.js?v=070341bac533';
-import {demoFile,isImage,isVideo} from './media.js?v=070341bac533';
-import {renderFrame,getPNG,outputSize} from './render.js?v=070341bac533';
-import {readKva,writeKva,checkedDocument} from './kva.js?v=070341bac533';
-import {job,tableRows,csv} from './jobs.js?v=070341bac533';
-import {make,fresh,timingFor,positions,angleSubjects,series,addKey,addSample,real,measure,matrix,factor,title} from './model.js?v=070341bac533';
-import {exportImages,exportMovie,comparison} from './video-export.js?v=070341bac533';
-import {models} from './catalog.js?v=070341bac533';
+import {E,clamp,copy,download,num,short,near,suggestName,at,formatTime,uid} from './core.js?v=d650e525c07c';
+import {btn,dialog,field,choice,checkbox,options,$,$$,esc,toast,ask} from './ui.js?v=d650e525c07c';
+import {demoFile,isImage,isVideo} from './media.js?v=d650e525c07c';
+import {renderFrame,getPNG,outputSize} from './render.js?v=d650e525c07c';
+import {readKva,writeKva,checkedDocument} from './kva.js?v=d650e525c07c';
+import {job,tableRows,csv} from './jobs.js?v=d650e525c07c';
+import {make,fresh,timingFor,positions,angleSubjects,series,addKey,addSample,real,measure,matrix,factor,title} from './model.js?v=d650e525c07c';
+import {exportImages,exportMovie,comparison} from './video-export.js?v=d650e525c07c';
+import {models} from './catalog.js?v=d650e525c07c';
 
 const fileStem=name=>suggestName(name).toLowerCase();
 const projectName='Kinovea Web workspace';
@@ -21,7 +21,12 @@ function saveProject(a){
     download(nameOf(a.active)+'.kinovea.json',JSON.stringify(data),'application/json');
     decks.forEach(rememberName);toast('Workspace saved. Keep the source videos with the JSON file.');
 }
-async function restoreProject(a,data,files){
+export async function openKneeExample(a){
+    const response=await fetch('./rastreio/Joelho.kinovea.json'+new URL(import.meta.url).search);
+    if(!response.ok)throw new Error('Could not load the example project.');
+    await restoreProject(a,await response.json(),[],false);
+}
+async function restoreProject(a,data,files,announce=true){
     if(data.format!==projectName||data.version!==1||!data.screens?.length||data.screens.length>2)
         throw new Error('Unrecognized web project.');
     const entries=data.screens, chosen=[],mismatches=[];
@@ -56,7 +61,7 @@ async function restoreProject(a,data,files){
     a.activate(a.decks[+data.active===1&&a.dual?1:0]);a.linked=!!data.linked&&a.dual;
     a.alpha=clamp(Number.isFinite(data.alpha)?data.alpha:.5,0,1);$('#alpha').value=a.alpha*100;
     a.setMerge(!!data.merged&&a.dual);a.update();
-    toast('Workspace restored.');
+    if(announce)toast('Workspace restored.');
 }
 function srtTime(text){
     const [h,m,s]=text.replace(',','.').split(':').map(Number);

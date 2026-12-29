@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
-import {E,at,clamp,copy,pauseTick} from './core.js?v=070341bac533';
-import {$,dialog,field,choice,checkbox,toast,esc,ask} from './ui.js?v=070341bac533';
-import {make,positions,addSample,trackable,pointNames} from './model.js?v=070341bac533';
-import {commitShape} from './draw.js?v=070341bac533';
-import {job} from './jobs.js?v=070341bac533';
-import {pointPreview} from './render.js?v=070341bac533';
+import {E,at,clamp,copy,pauseTick} from './core.js?v=d650e525c07c';
+import {$,dialog,field,choice,checkbox,toast,esc,ask} from './ui.js?v=d650e525c07c';
+import {make,positions,addSample,trackable,pointNames} from './model.js?v=d650e525c07c';
+import {commitShape} from './draw.js?v=d650e525c07c';
+import {job} from './jobs.js?v=d650e525c07c';
+import {pointPreview} from './render.js?v=d650e525c07c';
 
 const crop=(media,x,y,r)=>{
     const n=2*r+1;

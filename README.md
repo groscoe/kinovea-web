@@ -18,6 +18,8 @@ An independent, browser-based port of the Kinovea motion analysis workflow. The 
 
 ## Track a point
 
+[Rastreio de pontos](https://groscoe.github.io/kinovea-web/rastreio/) is a 35-second tutorial in Brazilian Portuguese. [Open the editable knee track](https://groscoe.github.io/kinovea-web/?example=joelho) to play the result in slow motion. The project loads the included cycling clip automatically.
+
 1. Pause at the start of the movement. Choose **Tools → Track path** and place the crosshair on a distinct feature, such as a contrasting mark on a shoe. You can also right-click or hold a spot in the video and choose **Track path**. For an existing marker or joint, right-click or hold its handle and choose **Track drawing**.
 2. On a touchscreen, keep your finger down and drag to position the point using the magnifier. Tap inside the preview to fine-tune it. On a keyboard, focus the preview and use the arrow keys.
 3. Choose **Automatic**, set the direction and number of frames, and select **Start tracking**. If the feature moves quickly, you can increase the search radius under **Matching settings**. Review the result even if tracking reaches the end. A similar-looking feature can produce a strong match.

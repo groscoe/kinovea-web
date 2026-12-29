@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
-import {E,at,short,near,download,suggestName} from './core.js?v=070341bac533';
-import {$,$$,dialog,choice,checkbox,options,toast,icon} from './ui.js?v=070341bac533';
-import {angleSubjects,displayTime,positions,series,real,pointNames} from './model.js?v=070341bac533';
-import {job,csv,tableRows} from './jobs.js?v=070341bac533';
-import {renderFrame,outputSize} from './render.js?v=070341bac533';
+import {E,at,short,near,download,suggestName} from './core.js?v=d650e525c07c';
+import {$,$$,dialog,choice,checkbox,options,toast,icon} from './ui.js?v=d650e525c07c';
+import {angleSubjects,displayTime,positions,series,real,pointNames} from './model.js?v=d650e525c07c';
+import {job,csv,tableRows} from './jobs.js?v=d650e525c07c';
+import {renderFrame,outputSize} from './render.js?v=d650e525c07c';
 
 export async function overview(a,d){
     const q=await dialog('Overview',choice('count','Number of images',[6,9,12,16,20,24],12)+

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-import {$,toast} from './ui.js?v=070341bac533';
+import {$,toast} from './ui.js?v=d650e525c07c';
 
 export async function job(a,d,label,body){
     if(a.job)throw new Error('Finish the current operation first.');
